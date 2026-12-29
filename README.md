@@ -6,8 +6,11 @@ plataforma, género, etiquetas, reseña, nota de 0 a 10 con décimas
 «Lo tengo», verde «Terminado», azul «Platinado», naranja «Suscripción»
 con su servicio, blanco «Sin empezar» y rojo «A medias»).
 
-Galería de miniaturas en blanco y negro (los únicos colores son las
-etiquetas de estado) con barra inferior de tres pestañas: **Buscar**
+Galería de miniaturas con color Material 3 Expressive: en Android 12 o
+superior usa el color dinámico del sistema (claro u oscuro según el
+móvil) y en versiones anteriores un esquema expresivo propio; las
+etiquetas de estado conservan siempre sus colores. Barra inferior de
+tres pestañas: **Buscar**
 (búsqueda completa con filtros por plataforma, género, etiqueta,
 estado, recomendación y nota mínima), **Listado** (todos los juegos) y
 **Etiquetas** (agrupados por plataforma o por género).
