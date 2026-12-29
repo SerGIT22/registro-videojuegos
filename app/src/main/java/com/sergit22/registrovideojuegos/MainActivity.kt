@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -43,7 +44,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Refresh
@@ -70,7 +73,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -91,6 +99,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -138,19 +147,24 @@ enum class SortOrder(val label: String) {
     TITLE("Título A-Z"),
 }
 
+/** Pestañas de la barra inferior. */
+enum class MainTab { SEARCH, LIST, LABELS }
+
 data class Filters(
     val platform: String = "",
     val genre: String = "",
     val tag: String = "",
     /** 0 = todos, 1 = recomendados, 2 = no recomendados */
     val recommend: Int = 0,
+    /** Clave del estado (GameStatus.key) o vacío para todos. */
+    val status: String = "",
     val minScore: Float = 0f,
     val sort: SortOrder = SortOrder.RECENT,
 ) {
     val activeCount: Int
         get() = listOf(
             platform.isNotEmpty(), genre.isNotEmpty(), tag.isNotEmpty(),
-            recommend != 0, minScore > 0f,
+            recommend != 0, status.isNotEmpty(), minScore > 0f,
         ).count { it }
 }
 
@@ -161,7 +175,7 @@ fun RegistroApp() {
     val games = remember { mutableStateListOf<Game>() }
     var loaded by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    var showSearch by remember { mutableStateOf(false) }
+    var tab by remember { mutableStateOf(MainTab.LIST) }
     var filters by remember { mutableStateOf(Filters()) }
     var showFilters by remember { mutableStateOf(false) }
     var detailId by remember { mutableStateOf<Long?>(null) }
@@ -278,11 +292,16 @@ fun RegistroApp() {
         val q = query.trim().lowercase()
         games.filter { game ->
             (q.isEmpty() || game.title.lowercase().contains(q) ||
+                game.platform.lowercase().contains(q) ||
+                game.genre.lowercase().contains(q) ||
                 game.review.lowercase().contains(q) ||
+                game.status.label.lowercase().contains(q) ||
+                game.service.lowercase().contains(q) ||
                 game.tags.any { it.lowercase().contains(q) }) &&
                 (filters.platform.isEmpty() || game.platform == filters.platform) &&
                 (filters.genre.isEmpty() || game.genre == filters.genre) &&
                 (filters.tag.isEmpty() || filters.tag in game.tags) &&
+                (filters.status.isEmpty() || game.status.key == filters.status) &&
                 (filters.recommend == 0 ||
                     (filters.recommend == 1 && game.recommend) ||
                     (filters.recommend == 2 && !game.recommend)) &&
@@ -337,20 +356,18 @@ fun RegistroApp() {
                 },
             )
 
-            else -> GalleryScreen(
-                games = visibleGames,
-                totalCount = games.size,
+            else -> HomeScreen(
+                allGames = games.toList(),
+                searchResults = visibleGames,
                 averageScore = if (games.isEmpty()) null
                 else games.map { it.score }.average(),
                 loaded = loaded,
+                tab = tab,
+                onTabChange = { tab = it },
                 query = query,
                 onQueryChange = { query = it },
-                showSearch = showSearch,
-                onToggleSearch = {
-                    showSearch = !showSearch
-                    if (!showSearch) query = ""
-                },
-                activeFilters = filters.activeCount,
+                filters = filters,
+                onFiltersChange = { filters = it },
                 onOpenFilters = { showFilters = true },
                 onAdd = {
                     editorGame = null
@@ -465,17 +482,57 @@ fun RegistroApp() {
     }
 }
 
+/** Color de fondo y de texto de la etiqueta de cada estado. */
+fun statusColors(status: GameStatus): Pair<Color, Color> = when (status) {
+    GameStatus.LO_TENGO -> Color(0xFFFFD600) to Color.Black
+    GameStatus.TERMINADO -> Color(0xFF2E7D32) to Color.White
+    GameStatus.PLATINADO -> Color(0xFF1565C0) to Color.White
+    GameStatus.SUSCRIPCION -> Color(0xFFFB8C00) to Color.Black
+    GameStatus.SIN_EMPEZAR -> Color.White to Color.Black
+    GameStatus.A_MEDIAS -> Color(0xFFC62828) to Color.White
+}
+
+/** Etiqueta de color del estado; en suscripción suma el servicio si lo hay. */
 @Composable
-fun GalleryScreen(
-    games: List<Game>,
-    totalCount: Int,
+fun StatusTag(game: Game, modifier: Modifier = Modifier) {
+    val (background, foreground) = statusColors(game.status)
+    val text = if (game.status == GameStatus.SUSCRIPCION && game.service.isNotBlank()) {
+        "${game.status.label} · ${game.service}"
+    } else {
+        game.status.label
+    }
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(999.dp),
+        color = background,
+        // Borde para que el blanco de «Sin empezar» se vea sobre fondo claro.
+        border = BorderStroke(1.dp, Color(0xFF999999)),
+    ) {
+        Text(
+            text,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            color = foreground,
+            fontSize = 11.sp,
+            lineHeight = 13.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+fun HomeScreen(
+    allGames: List<Game>,
+    searchResults: List<Game>,
     averageScore: Double?,
     loaded: Boolean,
+    tab: MainTab,
+    onTabChange: (MainTab) -> Unit,
     query: String,
     onQueryChange: (String) -> Unit,
-    showSearch: Boolean,
-    onToggleSearch: () -> Unit,
-    activeFilters: Int,
+    filters: Filters,
+    onFiltersChange: (Filters) -> Unit,
     onOpenFilters: () -> Unit,
     onAdd: () -> Unit,
     onOpenGame: (Game) -> Unit,
@@ -485,147 +542,94 @@ fun GalleryScreen(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            // Solo el título en grande arriba, como lo dejó Sergio.
-            Column(
+    Scaffold(
+        containerColor = Color.White,
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = onAdd,
+                containerColor = Color.Black,
+                contentColor = Color.White,
+                shape = CircleShape,
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = "Añadir juego")
+            }
+        },
+        bottomBar = {
+            NavigationBar(containerColor = Color.White) {
+                NavigationBarItem(
+                    selected = tab == MainTab.SEARCH,
+                    onClick = { onTabChange(MainTab.SEARCH) },
+                    icon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    label = { Text("Buscar") },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Color.White,
+                        selectedTextColor = Color.Black,
+                        indicatorColor = Color.Black,
+                        unselectedIconColor = Color(0xFF555555),
+                        unselectedTextColor = Color(0xFF555555),
+                    ),
+                )
+                NavigationBarItem(
+                    selected = tab == MainTab.LIST,
+                    onClick = { onTabChange(MainTab.LIST) },
+                    icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
+                    label = { Text("Listado") },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Color.White,
+                        selectedTextColor = Color.Black,
+                        indicatorColor = Color.Black,
+                        unselectedIconColor = Color(0xFF555555),
+                        unselectedTextColor = Color(0xFF555555),
+                    ),
+                )
+                NavigationBarItem(
+                    selected = tab == MainTab.LABELS,
+                    onClick = { onTabChange(MainTab.LABELS) },
+                    icon = { Icon(Icons.Filled.Label, contentDescription = null) },
+                    label = { Text("Etiquetas") },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Color.White,
+                        selectedTextColor = Color.Black,
+                        indicatorColor = Color.Black,
+                        unselectedIconColor = Color(0xFF555555),
+                        unselectedTextColor = Color(0xFF555555),
+                    ),
+                )
+            }
+        },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+        ) {
+            // Solo el título en grande arriba, con el menú ⋮ a la derecha.
+            Row(
                 modifier = Modifier
                     .statusBarsPadding()
-                    .padding(start = 20.dp, end = 20.dp, top = 16.dp),
+                    .padding(start = 20.dp, end = 8.dp, top = 16.dp),
+                verticalAlignment = Alignment.Top,
             ) {
-                Text(
-                    "Registro de videojuegos",
-                    fontSize = 32.sp,
-                    lineHeight = 36.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    when {
-                        !loaded -> "Cargando…"
-                        totalCount == 0 -> "Todavía no hay juegos terminados."
-                        averageScore != null ->
-                            "$totalCount juegos terminados · nota media " +
-                                formatScore(averageScore)
-                        else -> "$totalCount juegos terminados"
-                    },
-                    color = Color(0xFF555555),
-                    fontSize = 14.sp,
-                )
-                if (showSearch) {
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = onQueryChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        placeholder = { Text("Buscar por título, etiqueta o reseña") },
-                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                        trailingIcon = {
-                            if (query.isNotEmpty()) {
-                                IconButton(onClick = { onQueryChange("") }) {
-                                    Icon(Icons.Filled.Close, contentDescription = "Limpiar")
-                                }
-                            }
-                        },
-                        shape = RoundedCornerShape(999.dp),
-                    )
-                }
-            }
-
-            when {
-                !loaded -> Box(
-                    Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) { CircularProgressIndicator(color = Color.Black) }
-
-                games.isEmpty() -> Box(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(32.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        if (totalCount == 0) {
-                            "Pulsa el + de abajo para apuntar tu primer juego terminado."
-                        } else {
-                            "Ningún juego pasa el filtro. Prueba a quitar alguno."
+                        "Registro de videojuegos",
+                        fontSize = 32.sp,
+                        lineHeight = 36.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        when {
+                            !loaded -> "Cargando…"
+                            allGames.isEmpty() -> "Todavía no hay juegos."
+                            averageScore != null ->
+                                "${allGames.size} juegos · nota media " +
+                                    formatScore(averageScore)
+                            else -> "${allGames.size} juegos"
                         },
-                        textAlign = TextAlign.Center,
                         color = Color(0xFF555555),
+                        fontSize = 14.sp,
                     )
-                }
-
-                else -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 112.dp),
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = 16.dp, end = 16.dp, top = 16.dp, bottom = 120.dp,
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    items(games, key = { it.id }) { game ->
-                        GameCard(game = game, onClick = { onOpenGame(game) })
-                    }
-                }
-            }
-        }
-
-        // Barra flotante inferior en píldora: buscar, filtros, añadir, menú.
-        Surface(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 20.dp),
-            shape = RoundedCornerShape(999.dp),
-            color = Color.White,
-            shadowElevation = 10.dp,
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE0E0E0)),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                IconButton(onClick = onToggleSearch) {
-                    Icon(
-                        Icons.Filled.Search,
-                        contentDescription = "Buscar",
-                        tint = if (showSearch) Color.Black else Color(0xFF555555),
-                    )
-                }
-                IconButton(onClick = onOpenFilters) {
-                    BadgedBox(
-                        badge = {
-                            if (activeFilters > 0) {
-                                Badge(containerColor = Color.Black) {
-                                    Text("$activeFilters", color = Color.White)
-                                }
-                            }
-                        },
-                    ) {
-                        Icon(
-                            Icons.Filled.Tune,
-                            contentDescription = "Filtros",
-                            tint = Color(0xFF555555),
-                        )
-                    }
-                }
-                Surface(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clickable { onAdd() },
-                    shape = CircleShape,
-                    color = Color.Black,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Filled.Add,
-                            contentDescription = "Añadir juego",
-                            tint = Color.White,
-                        )
-                    }
                 }
                 Box {
                     IconButton(onClick = { menuExpanded = true }) {
@@ -680,6 +684,318 @@ fun GalleryScreen(
                             onClick = { menuExpanded = false },
                         )
                     }
+                }
+            }
+
+            when {
+                !loaded -> Box(
+                    Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) { CircularProgressIndicator(color = Color.Black) }
+
+                tab == MainTab.SEARCH -> SearchTab(
+                    results = searchResults,
+                    totalCount = allGames.size,
+                    query = query,
+                    onQueryChange = onQueryChange,
+                    filters = filters,
+                    onFiltersChange = onFiltersChange,
+                    onOpenFilters = onOpenFilters,
+                    onOpenGame = onOpenGame,
+                )
+
+                tab == MainTab.LIST -> if (allGames.isEmpty()) {
+                    EmptyMessage("Pulsa el + para apuntar tu primer juego.")
+                } else {
+                    GamesGrid(
+                        games = allGames.sortedByDescending { it.createdAt },
+                        onOpenGame = onOpenGame,
+                    )
+                }
+
+                else -> LabelsTab(
+                    games = allGames,
+                    onOpenGame = onOpenGame,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun EmptyMessage(text: String) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, textAlign = TextAlign.Center, color = Color(0xFF555555))
+    }
+}
+
+/** Galería de miniaturas compartida por las tres pestañas. */
+@Composable
+fun GamesGrid(games: List<Game>, onOpenGame: (Game) -> Unit) {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 112.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp,
+        ),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        items(games, key = { it.id }) { game ->
+            GameCard(game = game, onClick = { onOpenGame(game) })
+        }
+    }
+}
+
+/** Pestaña Buscar: búsqueda completa, con o sin filtros. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SearchTab(
+    results: List<Game>,
+    totalCount: Int,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    filters: Filters,
+    onFiltersChange: (Filters) -> Unit,
+    onOpenFilters: () -> Unit,
+    onOpenGame: (Game) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp),
+        ) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                placeholder = {
+                    Text("Buscar por título, plataforma, género, etiqueta, estado…")
+                },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { onQueryChange("") }) {
+                            Icon(Icons.Filled.Close, contentDescription = "Limpiar búsqueda")
+                        }
+                    }
+                },
+                shape = RoundedCornerShape(999.dp),
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(
+                    onClick = onOpenFilters,
+                    shape = RoundedCornerShape(999.dp),
+                ) {
+                    BadgedBox(
+                        badge = {
+                            if (filters.activeCount > 0) {
+                                Badge(containerColor = Color.Black) {
+                                    Text("${filters.activeCount}", color = Color.White)
+                                }
+                            }
+                        },
+                    ) {
+                        Icon(
+                            Icons.Filled.Tune,
+                            contentDescription = null,
+                            tint = Color.Black,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text("Filtros", color = Color.Black)
+                }
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    if (results.size == totalCount) {
+                        "Todos los juegos (${results.size})"
+                    } else {
+                        "${results.size} de $totalCount juegos"
+                    },
+                    color = Color(0xFF555555),
+                    fontSize = 13.sp,
+                )
+            }
+
+            // Chips de filtros activos, cada uno se quita tocando su ×.
+            val activeChips = buildList {
+                if (filters.platform.isNotEmpty()) {
+                    add(filters.platform to { onFiltersChange(filters.copy(platform = "")) })
+                }
+                if (filters.genre.isNotEmpty()) {
+                    add(filters.genre to { onFiltersChange(filters.copy(genre = "")) })
+                }
+                if (filters.tag.isNotEmpty()) {
+                    add(filters.tag to { onFiltersChange(filters.copy(tag = "")) })
+                }
+                if (filters.status.isNotEmpty()) {
+                    add(
+                        GameStatus.fromKey(filters.status).label to
+                            { onFiltersChange(filters.copy(status = "")) },
+                    )
+                }
+                if (filters.recommend != 0) {
+                    add(
+                        (if (filters.recommend == 1) "Recomendados"
+                        else "No recomendados") to
+                            { onFiltersChange(filters.copy(recommend = 0)) },
+                    )
+                }
+                if (filters.minScore > 0f) {
+                    add(
+                        "Nota ≥ ${formatScore(filters.minScore.toDouble())}" to
+                            { onFiltersChange(filters.copy(minScore = 0f)) },
+                    )
+                }
+            }
+            if (activeChips.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    activeChips.forEach { (label, clear) ->
+                        FilterChip(
+                            selected = true,
+                            onClick = clear,
+                            label = { Text(label) },
+                            trailingIcon = {
+                                Icon(
+                                    Icons.Filled.Close,
+                                    contentDescription = "Quitar filtro $label",
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color.Black,
+                                selectedLabelColor = Color.White,
+                                selectedTrailingIconColor = Color.White,
+                            ),
+                            shape = RoundedCornerShape(999.dp),
+                        )
+                    }
+                    TextButton(
+                        onClick = { onFiltersChange(Filters(sort = filters.sort)) },
+                    ) { Text("Limpiar todo", color = Color.Black) }
+                }
+            }
+        }
+
+        if (results.isEmpty()) {
+            EmptyMessage(
+                if (totalCount == 0) {
+                    "Todavía no hay juegos. Pulsa el + para apuntar el primero."
+                } else {
+                    "Ningún juego coincide con esa búsqueda. " +
+                        "Prueba con otra palabra o quita algún filtro."
+                },
+            )
+        } else {
+            GamesGrid(games = results, onOpenGame = onOpenGame)
+        }
+    }
+}
+
+/** Pestaña Etiquetas: juegos agrupados por plataforma o por género. */
+@Composable
+fun LabelsTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
+    var byGenre by remember { mutableStateOf(false) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilterChip(
+                selected = !byGenre,
+                onClick = { byGenre = false },
+                label = { Text("Plataforma") },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = Color.Black,
+                    selectedLabelColor = Color.White,
+                ),
+                shape = RoundedCornerShape(999.dp),
+            )
+            FilterChip(
+                selected = byGenre,
+                onClick = { byGenre = true },
+                label = { Text("Género") },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = Color.Black,
+                    selectedLabelColor = Color.White,
+                ),
+                shape = RoundedCornerShape(999.dp),
+            )
+        }
+
+        if (games.isEmpty()) {
+            EmptyMessage("Todavía no hay juegos. Pulsa el + para apuntar el primero.")
+            return@Column
+        }
+
+        val groups: List<Pair<String, List<Game>>> = if (byGenre) {
+            games.groupBy { it.genre.ifEmpty { "Sin género" } }
+                .entries
+                .sortedWith(
+                    compareBy(
+                        { it.key == "Sin género" },
+                        { it.key.lowercase() },
+                    ),
+                )
+                .map { it.key to it.value.sortedBy { g -> g.title.lowercase() } }
+        } else {
+            games.groupBy { it.platform }
+                .entries
+                .sortedWith(
+                    compareBy(
+                        {
+                            PLATFORMS.indexOf(it.key).let { index ->
+                                if (index < 0) PLATFORMS.size else index
+                            }
+                        },
+                        { it.key.lowercase() },
+                    ),
+                )
+                .map { it.key to it.value.sortedBy { g -> g.title.lowercase() } }
+        }
+
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 112.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            groups.forEach { (name, groupGames) ->
+                item(
+                    key = "cabecera-$name",
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(top = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(name, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (groupGames.size == 1) "1 juego"
+                            else "${groupGames.size} juegos",
+                            color = Color(0xFF666666),
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
+                items(groupGames, key = { "${name}-${it.id}" }) { game ->
+                    GameCard(game = game, onClick = { onOpenGame(game) })
                 }
             }
         }
@@ -757,6 +1073,8 @@ fun GameCard(game: Game, onClick: () -> Unit) {
             color = Color(0xFF666666),
             fontSize = 12.sp,
         )
+        Spacer(Modifier.height(5.dp))
+        StatusTag(game)
     }
 }
 
@@ -860,6 +1178,7 @@ fun DetailScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                StatusTag(game)
                 InfoChip(game.platform)
                 if (game.genre.isNotEmpty()) InfoChip(game.genre)
                 game.tags.forEach { InfoChip(it) }
@@ -984,7 +1303,7 @@ fun ChoiceChips(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun FiltersSheet(
     filters: Filters,
@@ -1030,6 +1349,45 @@ fun FiltersSheet(
                     onChange(filters.copy(genre = if (it == "Todos") "" else it))
                 },
             )
+
+            FilterSectionTitle("Estado")
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = filters.status.isEmpty(),
+                    onClick = { onChange(filters.copy(status = "")) },
+                    label = { Text("Todos") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Color.Black,
+                        selectedLabelColor = Color.White,
+                    ),
+                    shape = RoundedCornerShape(999.dp),
+                )
+                GameStatus.entries.forEach { status ->
+                    val (background, foreground) = statusColors(status)
+                    FilterChip(
+                        selected = filters.status == status.key,
+                        onClick = { onChange(filters.copy(status = status.key)) },
+                        label = { Text(status.label) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = background,
+                            labelColor = foreground,
+                            selectedContainerColor = background,
+                            selectedLabelColor = foreground,
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = filters.status == status.key,
+                            borderColor = Color(0xFF999999),
+                            selectedBorderColor = Color.Black,
+                            selectedBorderWidth = 2.dp,
+                        ),
+                        shape = RoundedCornerShape(999.dp),
+                    )
+                }
+            }
 
             if (availableTags.isNotEmpty()) {
                 FilterSectionTitle("Etiqueta")
@@ -1117,6 +1475,7 @@ fun FilterSectionTitle(text: String) {
     Spacer(Modifier.height(10.dp))
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EditorScreen(
     initial: Game?,
@@ -1133,6 +1492,10 @@ fun EditorScreen(
     var review by remember { mutableStateOf(initial?.review ?: "") }
     var score by remember { mutableStateOf(initial?.score ?: 8.0) }
     var recommend by remember { mutableStateOf(initial?.recommend ?: true) }
+    var status by remember {
+        mutableStateOf(initial?.status ?: GameStatus.SIN_EMPEZAR)
+    }
+    var service by remember { mutableStateOf(initial?.service ?: "") }
     var coverFileName by remember { mutableStateOf(initial?.coverFile) }
     var titleError by remember { mutableStateOf(false) }
 
@@ -1326,6 +1689,46 @@ fun EditorScreen(
                 onSelect = { platform = it },
             )
 
+            FilterSectionTitle("Estado")
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                GameStatus.entries.forEach { option ->
+                    val (background, foreground) = statusColors(option)
+                    FilterChip(
+                        selected = status == option,
+                        onClick = { status = option },
+                        label = { Text(option.label) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = background,
+                            labelColor = foreground,
+                            selectedContainerColor = background,
+                            selectedLabelColor = foreground,
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = status == option,
+                            borderColor = Color(0xFF999999),
+                            selectedBorderColor = Color.Black,
+                            selectedBorderWidth = 2.dp,
+                        ),
+                        shape = RoundedCornerShape(999.dp),
+                    )
+                }
+            }
+            if (status == GameStatus.SUSCRIPCION) {
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = service,
+                    onValueChange = { service = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Servicio (PS Plus, Game Pass…)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                )
+            }
+
             FilterSectionTitle("Género")
             ChoiceChips(
                 options = listOf("Sin género") + GENRES,
@@ -1418,6 +1821,12 @@ fun EditorScreen(
                             review = review.trim(),
                             score = roundToTenth(score),
                             recommend = recommend,
+                            status = status,
+                            service = if (status == GameStatus.SUSCRIPCION) {
+                                service.trim()
+                            } else {
+                                ""
+                            },
                             coverFile = coverFileName,
                             createdAt = initial?.createdAt
                                 ?: System.currentTimeMillis(),
