@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- APK de actualización descargado en la carpeta externa de la app -->
+    <external-files-path
+        name="descargas"
+        path="." />
+    <!-- Por si el APK queda en almacenamiento interno -->
+    <files-path
+        name="interno"
+        path="." />
+    <cache-path
+        name="cache"
+        path="." />
+</paths>
