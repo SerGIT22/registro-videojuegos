@@ -1,10 +1,16 @@
 # Registro de videojuegos
 
-App de Android para llevar el registro de los videojuegos que terminas:
-carátula, plataforma, género, etiquetas, reseña, nota de 0 a 10 con
-décimas (8,2) y si lo recomiendas. Galería de miniaturas en blanco y
-negro, con búsqueda y filtros por plataforma, género, etiqueta,
-recomendación y nota mínima.
+App de Android para llevar el registro de tus videojuegos: carátula,
+plataforma, género, etiquetas, reseña, nota de 0 a 10 con décimas
+(8,2), si lo recomiendas y su estado con etiqueta de color (amarillo
+«Lo tengo», verde «Terminado», azul «Platinado», naranja «Suscripción»
+con su servicio, blanco «Sin empezar» y rojo «A medias»).
+
+Galería de miniaturas en blanco y negro (los únicos colores son las
+etiquetas de estado) con barra inferior de tres pestañas: **Buscar**
+(búsqueda completa con filtros por plataforma, género, etiqueta,
+estado, recomendación y nota mínima), **Listado** (todos los juegos) y
+**Etiquetas** (agrupados por plataforma o por género).
 
 Es una app nativa en Kotlin con Jetpack Compose. Los datos viven solo en
 tu móvil: no hay cuentas ni servidor. Las carátulas se buscan en Steam y
@@ -88,9 +94,10 @@ publicar nunca un APK mal firmado.
 ## Estructura
 
 - `app/src/main/java/com/sergit22/registrovideojuegos/`
-  - `MainActivity.kt` — toda la interfaz Compose (galería, detalle,
-    editor, filtros).
-  - `Game.kt` — modelo y listas de plataformas y géneros.
+  - `MainActivity.kt` — toda la interfaz Compose (pestañas Buscar,
+    Listado y Etiquetas, detalle, editor, filtros).
+  - `Game.kt` — modelo, estados con color y listas de plataformas y
+    géneros.
   - `GameStore.kt` — guardado en JSON local y copia de seguridad.
   - `Covers.kt` — búsqueda de carátulas en Steam y GOG.
   - `Updater.kt` — comprobación y descarga de actualizaciones.
