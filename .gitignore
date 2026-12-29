@@ -1,0 +1,23 @@
+# Salidas de compilación
+.gradle/
+build/
+app/build/
+out/
+
+# Android Studio / IDE
+.idea/
+*.iml
+local.properties
+captures/
+
+# Claves de firma sueltas: NUNCA deben subirse.
+# (signing/keystore.p12.b64 sí se versiona: va cifrado con la contraseña
+#  del secreto KEYSTORE_PASSWORD, que no está en el repo.)
+*.p12
+*.jks
+*.keystore
+!signing/keystore.p12.b64
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
