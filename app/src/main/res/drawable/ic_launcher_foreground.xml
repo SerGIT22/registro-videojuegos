@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Mando blanco sobre negro, dibujado como vector (sin imágenes binarias) -->
+<!-- Mando blanco sobre violeta, botones con los colores de estado (vector, sin binarios) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -11,19 +11,19 @@
         android:pathData="M36,38 L72,38 C82,38 89,46 91,58 L93,70 C94,78 87,83 81,79 L73,73 L35,73 L27,79 C21,83 14,78 15,70 L17,58 C19,46 26,38 36,38 Z" />
     <!-- Cruceta -->
     <path
-        android:fillColor="#000000"
+        android:fillColor="#6C3CE9"
         android:pathData="M31,50 h6 v6 h6 v6 h-6 v6 h-6 v-6 h-6 v-6 h6 Z" />
     <!-- Botones -->
     <path
-        android:fillColor="#000000"
+        android:fillColor="#FFD600"
         android:pathData="M72,50 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
     <path
-        android:fillColor="#000000"
+        android:fillColor="#2E7D32"
         android:pathData="M81,59 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
     <path
-        android:fillColor="#000000"
+        android:fillColor="#1565C0"
         android:pathData="M63,59 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
     <path
-        android:fillColor="#000000"
+        android:fillColor="#C62828"
         android:pathData="M72,68 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
 </vector>
