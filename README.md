@@ -1,0 +1,98 @@
+# Registro de videojuegos
+
+App de Android para llevar el registro de los videojuegos que terminas:
+carátula, plataforma, género, etiquetas, reseña, nota de 0 a 10 con
+décimas (8,2) y si lo recomiendas. Galería de miniaturas en blanco y
+negro, con búsqueda y filtros por plataforma, género, etiqueta,
+recomendación y nota mínima.
+
+Es una app nativa en Kotlin con Jetpack Compose. Los datos viven solo en
+tu móvil: no hay cuentas ni servidor. Las carátulas se buscan en Steam y
+GOG por el título, o puedes subir una foto tuya.
+
+## Cómo se actualiza
+
+La app se actualiza desde los *Releases* de este repo de GitHub:
+
+1. Al abrirla, y también desde el menú **⋮ → Buscar actualización**,
+   comprueba si hay una versión más nueva publicada aquí.
+2. Si la hay, te avisa, descarga el APK y Android te pide confirmar la
+   instalación. Ese toque de confirmación es obligatorio fuera de
+   Play Store; ninguna app puede instalarse sola en silencio.
+3. Tus juegos y carátulas se conservan al actualizar.
+
+Publicar una versión nueva es subir el código a `main` con la versión
+subida en `app/build.gradle.kts` (`versionName` y `versionCode`).
+GitHub Actions compila el APK firmado y crea el release solo. Si la
+versión no cambia, no se publica nada.
+
+## El único paso manual: la contraseña de firma
+
+Todas las versiones deben ir firmadas con la misma clave, o Android no
+dejará actualizar encima de la anterior. La clave se genera sola la
+primera vez y queda guardada en este repo en
+`signing/keystore.p12.b64`, pero **cifrada**: solo se abre con una
+contraseña que no está en el repo, sino en un secreto de GitHub que
+tienes que crear tú una única vez:
+
+1. En este repo, entra en **Settings → Secrets and variables → Actions**.
+2. Pulsa **New repository secret**.
+3. Nombre: `KEYSTORE_PASSWORD`
+4. Valor: una contraseña fuerte que inventes tú.
+5. **Guárdala en tu gestor de contraseñas.** Si la pierdes, no se podrá
+   firmar ninguna actualización más y tocaría desinstalar la app para
+   instalar otra, perdiendo los datos que no hayas exportado.
+
+La contraseña no debe escribirse nunca en el código ni en ningún
+archivo del repo. El archivo `signing/keystore.p12.b64` sí debe quedarse
+en el repo: sin él, la siguiente compilación generaría otra clave
+distinta y las actualizaciones dejarían de funcionar.
+
+## Copia de seguridad
+
+En el menú **⋮** de la app:
+
+- **Exportar copia de seguridad**: guarda un archivo JSON con todos tus
+  juegos y las carátulas dentro. Guárdalo donde quieras (Drive, tu PC…).
+- **Importar copia de seguridad**: lee ese archivo y sustituye el
+  registro actual por el de la copia. Pide confirmación antes.
+
+Haz una copia antes de cambiar de móvil: los datos no se sincronizan
+con ningún sitio.
+
+## Compilar en local
+
+Necesitas JDK 17, el SDK de Android (plataforma 35) y Gradle 8.9 o
+superior. El repo no incluye el *wrapper* de Gradle a propósito, para
+que todos los archivos sean texto; Android Studio puede abrir el
+proyecto y compilarlo igualmente.
+
+```bash
+# Versión de pruebas (se instala junto a la buena, con sufijo .debug)
+gradle assembleDebug
+
+# Versión firmada, pasando tu clave por variables de entorno
+KEYSTORE_PATH=/ruta/a/tu/keystore.p12 \
+KEYSTORE_PASSWORD='tu-contraseña' \
+KEY_ALIAS=registro \
+gradle assembleRelease
+```
+
+Sin esas variables, `assembleRelease` compila con firma de depuración
+para poder probar, pero ese APK no sirve para actualizar la app
+instalada. En GitHub Actions, si aún no existe la clave ni el secreto,
+la compilación se salta con un aviso hasta que crees el secreto; una
+vez creada la clave, si falta el secreto la compilación falla, para no
+publicar nunca un APK mal firmado.
+
+## Estructura
+
+- `app/src/main/java/com/sergit22/registrovideojuegos/`
+  - `MainActivity.kt` — toda la interfaz Compose (galería, detalle,
+    editor, filtros).
+  - `Game.kt` — modelo y listas de plataformas y géneros.
+  - `GameStore.kt` — guardado en JSON local y copia de seguridad.
+  - `Covers.kt` — búsqueda de carátulas en Steam y GOG.
+  - `Updater.kt` — comprobación y descarga de actualizaciones.
+- `.github/workflows/build-release.yml` — compilación y publicación
+  automática del APK firmado en cada versión nueva.
