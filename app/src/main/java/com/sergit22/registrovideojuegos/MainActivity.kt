@@ -1,12 +1,14 @@
 package com.sergit22.registrovideojuegos
 
 import android.graphics.Bitmap
+import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -28,6 +30,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -69,20 +72,26 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -118,28 +127,141 @@ import java.io.File
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Pantalla completa: el color llega hasta detrás de las barras del
+        // sistema y cada pantalla respeta los insets con su padding.
+        enableEdgeToEdge()
         setContent {
-            // Blanco y negro, sin color dinámico: es el diseño que afinó Sergio.
-            MaterialTheme(
-                colorScheme = lightColorScheme(
-                    primary = Color.Black,
-                    onPrimary = Color.White,
-                    background = Color.White,
-                    onBackground = Color.Black,
-                    surface = Color.White,
-                    onSurface = Color.Black,
-                    surfaceVariant = Color(0xFFF2F2F2),
-                    onSurfaceVariant = Color(0xFF444444),
-                    outline = Color(0xFFBBBBBB),
-                ),
-            ) {
-                Surface(modifier = Modifier.fillMaxSize()) {
+            RegistroTheme {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
                     RegistroApp()
                 }
             }
         }
     }
 }
+
+/**
+ * Tema Material 3 Expressive: color dinámico del sistema en Android 12+
+ * (claro u oscuro según el móvil) y, en versiones anteriores, un esquema
+ * expresivo propio violeta/turquesa/rosa. Formas muy redondeadas y
+ * tipografía con peso extra para el aire expresivo; los únicos colores
+ * fijos de la app son las etiquetas de estado.
+ */
+@Composable
+fun RegistroTheme(content: @Composable () -> Unit) {
+    val dark = isSystemInDarkTheme()
+    val context = LocalContext.current
+    val colorScheme = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            if (dark) dynamicDarkColorScheme(context)
+            else dynamicLightColorScheme(context)
+        dark -> expressiveDarkScheme()
+        else -> expressiveLightScheme()
+    }
+    val baseTypography = Typography()
+    MaterialTheme(
+        colorScheme = colorScheme,
+        shapes = Shapes(
+            extraSmall = RoundedCornerShape(10.dp),
+            small = RoundedCornerShape(16.dp),
+            medium = RoundedCornerShape(22.dp),
+            large = RoundedCornerShape(28.dp),
+            extraLarge = RoundedCornerShape(36.dp),
+        ),
+        typography = Typography(
+            displayLarge = baseTypography.displayLarge.copy(
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.5).sp,
+            ),
+            headlineLarge = baseTypography.headlineLarge.copy(
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.5).sp,
+            ),
+            headlineMedium = baseTypography.headlineMedium.copy(
+                fontWeight = FontWeight.ExtraBold,
+            ),
+            titleLarge = baseTypography.titleLarge.copy(
+                fontWeight = FontWeight.ExtraBold,
+            ),
+            titleMedium = baseTypography.titleMedium.copy(
+                fontWeight = FontWeight.Bold,
+            ),
+            labelLarge = baseTypography.labelLarge.copy(
+                fontWeight = FontWeight.Bold,
+            ),
+        ),
+        content = content,
+    )
+}
+
+/** Esquema expresivo claro para Android anterior al 12 (sin color dinámico). */
+private fun expressiveLightScheme() = lightColorScheme(
+    primary = Color(0xFF6C3CE9),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFE6DEFF),
+    onPrimaryContainer = Color(0xFF22005D),
+    secondary = Color(0xFF006A6A),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFA7EFEA),
+    onSecondaryContainer = Color(0xFF00201F),
+    tertiary = Color(0xFF9C004F),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFFFD9E4),
+    onTertiaryContainer = Color(0xFF3E001D),
+    error = Color(0xFFBA1A1A),
+    onError = Color.White,
+    errorContainer = Color(0xFFFFDAD6),
+    onErrorContainer = Color(0xFF410002),
+    background = Color(0xFFF8F4FF),
+    onBackground = Color(0xFF1D1829),
+    surface = Color(0xFFF8F4FF),
+    onSurface = Color(0xFF1D1829),
+    surfaceVariant = Color(0xFFE7E0F2),
+    onSurfaceVariant = Color(0xFF494455),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF3EDFF),
+    surfaceContainer = Color(0xFFEDE6FF),
+    surfaceContainerHigh = Color(0xFFE7DEFF),
+    surfaceContainerHighest = Color(0xFFDDD0FF),
+    outline = Color(0xFF7A7488),
+    outlineVariant = Color(0xFFCBC3DA),
+)
+
+/** Esquema expresivo oscuro para Android anterior al 12. */
+private fun expressiveDarkScheme() = darkColorScheme(
+    primary = Color(0xFFCBB8FF),
+    onPrimary = Color(0xFF34107A),
+    primaryContainer = Color(0xFF4F2DB3),
+    onPrimaryContainer = Color(0xFFE6DEFF),
+    secondary = Color(0xFF7FD8D4),
+    onSecondary = Color(0xFF003735),
+    secondaryContainer = Color(0xFF00504D),
+    onSecondaryContainer = Color(0xFFA7EFEA),
+    tertiary = Color(0xFFFFB1C8),
+    onTertiary = Color(0xFF5E0030),
+    tertiaryContainer = Color(0xFF7E0043),
+    onTertiaryContainer = Color(0xFFFFD9E4),
+    error = Color(0xFFFFB4AB),
+    onError = Color(0xFF690005),
+    errorContainer = Color(0xFF93000A),
+    onErrorContainer = Color(0xFFFFDAD6),
+    background = Color(0xFF14101F),
+    onBackground = Color(0xFFE9E2F5),
+    surface = Color(0xFF14101F),
+    onSurface = Color(0xFFE9E2F5),
+    surfaceVariant = Color(0xFF494455),
+    onSurfaceVariant = Color(0xFFCFC6DE),
+    surfaceContainerLowest = Color(0xFF0E0A18),
+    surfaceContainerLow = Color(0xFF1D182B),
+    surfaceContainer = Color(0xFF241E36),
+    surfaceContainerHigh = Color(0xFF2B2342),
+    surfaceContainerHighest = Color(0xFF352B4F),
+    outline = Color(0xFF948DA6),
+    outlineVariant = Color(0xFF494455),
+)
 
 enum class SortOrder(val label: String) {
     RECENT("Más recientes"),
@@ -431,10 +553,6 @@ fun RegistroApp() {
                             updateInfo = null
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.Black,
-                        contentColor = Color.White,
-                    ),
                 ) { Text("Actualizar") }
             },
             dismissButton = {
@@ -469,10 +587,6 @@ fun RegistroApp() {
                         detailId = null
                         toast("Copia importada: ${imported.size} juegos.")
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.Black,
-                        contentColor = Color.White,
-                    ),
                 ) { Text("Sustituir") }
             },
             dismissButton = {
@@ -506,7 +620,7 @@ fun StatusTag(game: Game, modifier: Modifier = Modifier) {
         shape = RoundedCornerShape(999.dp),
         color = background,
         // Borde para que el blanco de «Sin empezar» se vea sobre fondo claro.
-        border = BorderStroke(1.dp, Color(0xFF999999)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
         Text(
             text,
@@ -543,30 +657,32 @@ fun HomeScreen(
     var menuExpanded by remember { mutableStateOf(false) }
 
     Scaffold(
-        containerColor = Color.White,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         floatingActionButton = {
-            FloatingActionButton(
+            ExtendedFloatingActionButton(
                 onClick = onAdd,
-                containerColor = Color.Black,
-                contentColor = Color.White,
-                shape = CircleShape,
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = "Añadir juego")
-            }
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                shape = RoundedCornerShape(22.dp),
+                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                text = { Text("Añadir", fontWeight = FontWeight.Bold) },
+            )
         },
         bottomBar = {
-            NavigationBar(containerColor = Color.White) {
+            NavigationBar(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
                 NavigationBarItem(
                     selected = tab == MainTab.SEARCH,
                     onClick = { onTabChange(MainTab.SEARCH) },
                     icon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     label = { Text("Buscar") },
                     colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Color.White,
-                        selectedTextColor = Color.Black,
-                        indicatorColor = Color.Black,
-                        unselectedIconColor = Color(0xFF555555),
-                        unselectedTextColor = Color(0xFF555555),
+                        selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
                 )
                 NavigationBarItem(
@@ -575,11 +691,11 @@ fun HomeScreen(
                     icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
                     label = { Text("Listado") },
                     colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Color.White,
-                        selectedTextColor = Color.Black,
-                        indicatorColor = Color.Black,
-                        unselectedIconColor = Color(0xFF555555),
-                        unselectedTextColor = Color(0xFF555555),
+                        selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
                 )
                 NavigationBarItem(
@@ -588,11 +704,11 @@ fun HomeScreen(
                     icon = { Icon(Icons.Filled.Label, contentDescription = null) },
                     label = { Text("Etiquetas") },
                     colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Color.White,
-                        selectedTextColor = Color.Black,
-                        indicatorColor = Color.Black,
-                        unselectedIconColor = Color(0xFF555555),
-                        unselectedTextColor = Color(0xFF555555),
+                        selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
                 )
             }
@@ -603,21 +719,24 @@ fun HomeScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            // Solo el título en grande arriba, con el menú ⋮ a la derecha.
+            // Título grande pegado arriba (solo el inset de la barra de
+            // estado y un respiro corto), con el menú ⋮ a la derecha.
             Row(
                 modifier = Modifier
                     .statusBarsPadding()
-                    .padding(start = 20.dp, end = 8.dp, top = 16.dp),
+                    .padding(start = 20.dp, end = 8.dp, top = 4.dp),
                 verticalAlignment = Alignment.Top,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         "Registro de videojuegos",
-                        fontSize = 32.sp,
-                        lineHeight = 36.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = 34.sp,
+                        lineHeight = 37.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.5).sp,
+                        color = MaterialTheme.colorScheme.primary,
                     )
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         when {
                             !loaded -> "Cargando…"
@@ -627,7 +746,7 @@ fun HomeScreen(
                                     formatScore(averageScore)
                             else -> "${allGames.size} juegos"
                         },
-                        color = Color(0xFF555555),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 14.sp,
                     )
                 }
@@ -636,7 +755,7 @@ fun HomeScreen(
                         Icon(
                             Icons.Filled.MoreVert,
                             contentDescription = "Más opciones",
-                            tint = Color(0xFF555555),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     DropdownMenu(
@@ -678,7 +797,7 @@ fun HomeScreen(
                             text = {
                                 Text(
                                     "Versión ${Updater.currentVersion}",
-                                    color = Color(0xFF777777),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             },
                             onClick = { menuExpanded = false },
@@ -691,7 +810,7 @@ fun HomeScreen(
                 !loaded -> Box(
                     Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
-                ) { CircularProgressIndicator(color = Color.Black) }
+                ) { CircularProgressIndicator() }
 
                 tab == MainTab.SEARCH -> SearchTab(
                     results = searchResults,
@@ -730,7 +849,7 @@ fun EmptyMessage(text: String) {
             .padding(32.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, textAlign = TextAlign.Center, color = Color(0xFF555555))
+        Text(text, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -769,7 +888,7 @@ fun SearchTab(
         Column(
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp),
         ) {
-            OutlinedTextField(
+            TextField(
                 value = query,
                 onValueChange = onQueryChange,
                 modifier = Modifier.fillMaxWidth(),
@@ -786,18 +905,28 @@ fun SearchTab(
                     }
                 },
                 shape = RoundedCornerShape(999.dp),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    disabledIndicatorColor = Color.Transparent,
+                ),
             )
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = onOpenFilters,
                     shape = RoundedCornerShape(999.dp),
                 ) {
                     BadgedBox(
                         badge = {
                             if (filters.activeCount > 0) {
-                                Badge(containerColor = Color.Black) {
-                                    Text("${filters.activeCount}", color = Color.White)
+                                Badge(
+                                    containerColor = MaterialTheme.colorScheme.tertiary,
+                                    contentColor = MaterialTheme.colorScheme.onTertiary,
+                                ) {
+                                    Text("${filters.activeCount}")
                                 }
                             }
                         },
@@ -805,12 +934,11 @@ fun SearchTab(
                         Icon(
                             Icons.Filled.Tune,
                             contentDescription = null,
-                            tint = Color.Black,
                             modifier = Modifier.size(18.dp),
                         )
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text("Filtros", color = Color.Black)
+                    Text("Filtros")
                 }
                 Spacer(Modifier.width(12.dp))
                 Text(
@@ -819,7 +947,7 @@ fun SearchTab(
                     } else {
                         "${results.size} de $totalCount juegos"
                     },
-                    color = Color(0xFF555555),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 13.sp,
                 )
             }
@@ -874,16 +1002,16 @@ fun SearchTab(
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Color.Black,
-                                selectedLabelColor = Color.White,
-                                selectedTrailingIconColor = Color.White,
+                                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                selectedTrailingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
                             ),
                             shape = RoundedCornerShape(999.dp),
                         )
                     }
                     TextButton(
                         onClick = { onFiltersChange(Filters(sort = filters.sort)) },
-                    ) { Text("Limpiar todo", color = Color.Black) }
+                    ) { Text("Limpiar todo") }
                 }
             }
         }
@@ -918,8 +1046,8 @@ fun LabelsTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
                 onClick = { byGenre = false },
                 label = { Text("Plataforma") },
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = Color.Black,
-                    selectedLabelColor = Color.White,
+                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 ),
                 shape = RoundedCornerShape(999.dp),
             )
@@ -928,8 +1056,8 @@ fun LabelsTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
                 onClick = { byGenre = true },
                 label = { Text("Género") },
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = Color.Black,
-                    selectedLabelColor = Color.White,
+                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 ),
                 shape = RoundedCornerShape(999.dp),
             )
@@ -984,12 +1112,17 @@ fun LabelsTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
                         modifier = Modifier.padding(top = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(name, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            name,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                         Spacer(Modifier.width(8.dp))
                         Text(
                             if (groupGames.size == 1) "1 juego"
                             else "${groupGames.size} juegos",
-                            color = Color(0xFF666666),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 13.sp,
                         )
                     }
@@ -1004,16 +1137,24 @@ fun LabelsTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
 
 @Composable
 fun GameCard(game: Game, onClick: () -> Unit) {
-    Column(modifier = Modifier.clickable { onClick() }) {
+    Card(
+        onClick = onClick,
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+    ) {
+    Column(modifier = Modifier.padding(10.dp)) {
         Box {
             CoverImage(
                 game = game,
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(2f / 3f)
-                    .clip(RoundedCornerShape(12.dp)),
+                    .clip(RoundedCornerShape(20.dp)),
             )
-            // Nota sobre la carátula, en pastilla negra.
+            // Nota sobre la carátula, en pastilla oscura.
             Surface(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
@@ -1046,12 +1187,12 @@ fun GameCard(game: Game, onClick: () -> Unit) {
                         .align(Alignment.TopEnd)
                         .padding(6.dp),
                     shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.9f),
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
                 ) {
                     Icon(
                         Icons.Filled.ThumbUp,
                         contentDescription = "Recomendado",
-                        tint = Color.Black,
+                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
                         modifier = Modifier
                             .padding(5.dp)
                             .size(14.dp),
@@ -1070,11 +1211,12 @@ fun GameCard(game: Game, onClick: () -> Unit) {
         )
         Text(
             game.platform,
-            color = Color(0xFF666666),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 12.sp,
         )
         Spacer(Modifier.height(5.dp))
         StatusTag(game)
+    }
     }
 }
 
@@ -1096,19 +1238,19 @@ fun CoverImage(game: Game, modifier: Modifier = Modifier) {
         )
     } else {
         Box(
-            modifier = modifier.background(Color(0xFF111111)),
+            modifier = modifier.background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     game.title.trim().firstOrNull()?.uppercase() ?: "?",
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                     fontSize = 44.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
                     game.title,
-                    color = Color(0xFFBBBBBB),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
                     fontSize = 11.sp,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
@@ -1135,7 +1277,7 @@ fun DetailScreen(
         Row(
             modifier = Modifier
                 .statusBarsPadding()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
@@ -1158,62 +1300,93 @@ fun DetailScreen(
                 .padding(bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            CoverImage(
-                game = game,
-                modifier = Modifier
-                    .width(220.dp)
-                    .aspectRatio(2f / 3f)
-                    .clip(RoundedCornerShape(16.dp)),
-            )
-            Spacer(Modifier.height(20.dp))
-            Text(
-                game.title,
-                fontSize = 28.sp,
-                lineHeight = 32.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(10.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(36.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             ) {
-                StatusTag(game)
-                InfoChip(game.platform)
-                if (game.genre.isNotEmpty()) InfoChip(game.genre)
-                game.tags.forEach { InfoChip(it) }
+                Column(
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    CoverImage(
+                        game = game,
+                        modifier = Modifier
+                            .width(220.dp)
+                            .aspectRatio(2f / 3f)
+                            .clip(RoundedCornerShape(28.dp)),
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Text(
+                        game.title,
+                        fontSize = 30.sp,
+                        lineHeight = 34.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.5).sp,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(
+                            8.dp, Alignment.CenterHorizontally,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        StatusTag(game)
+                        InfoChip(game.platform)
+                        if (game.genre.isNotEmpty()) InfoChip(game.genre)
+                        game.tags.forEach { InfoChip(it) }
+                    }
+                }
             }
             Spacer(Modifier.height(20.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(28.dp))
+                Icon(
+                    Icons.Filled.Star,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.size(28.dp),
+                )
                 Spacer(Modifier.width(6.dp))
                 Text(
                     formatScore(game.score),
                     fontSize = 34.sp,
                     fontWeight = FontWeight.Bold,
                 )
-                Text(" / 10", color = Color(0xFF666666), fontSize = 18.sp)
+                Text(" / 10", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 18.sp)
             }
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     Icons.Filled.ThumbUp,
                     contentDescription = null,
-                    tint = if (game.recommend) Color.Black else Color(0xFFBBBBBB),
+                    tint = if (game.recommend) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant
+                    },
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
                     if (game.recommend) "Lo recomiendas" else "No lo recomiendas",
-                    color = if (game.recommend) Color.Black else Color(0xFF888888),
+                    color = if (game.recommend) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 )
             }
             if (game.review.isNotBlank()) {
                 Spacer(Modifier.height(24.dp))
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
-                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ),
+                    shape = RoundedCornerShape(28.dp),
                 ) {
                     Text(
                         game.review,
@@ -1227,10 +1400,6 @@ fun DetailScreen(
             Button(
                 onClick = onEdit,
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.Black,
-                    contentColor = Color.White,
-                ),
                 shape = RoundedCornerShape(999.dp),
             ) {
                 Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -1252,8 +1421,8 @@ fun DetailScreen(
                         onDelete()
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.Black,
-                        contentColor = Color.White,
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
                     ),
                 ) { Text("Borrar") }
             },
@@ -1266,7 +1435,11 @@ fun DetailScreen(
 
 @Composable
 fun InfoChip(text: String) {
-    Surface(shape = RoundedCornerShape(999.dp), color = Color(0xFFF0F0F0)) {
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+    ) {
         Text(
             text,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -1294,8 +1467,8 @@ fun ChoiceChips(
                 onClick = { onSelect(option) },
                 label = { Text(option) },
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = Color.Black,
-                    selectedLabelColor = Color.White,
+                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 ),
                 shape = RoundedCornerShape(999.dp),
             )
@@ -1314,7 +1487,8 @@ fun FiltersSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Color.White,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
     ) {
         Column(
             modifier = Modifier
@@ -1325,10 +1499,15 @@ fun FiltersSheet(
                 .padding(bottom = 28.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Filtros", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Filtros",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = { onChange(Filters(sort = filters.sort)) }) {
-                    Text("Limpiar", color = Color.Black)
+                    Text("Limpiar")
                 }
             }
 
@@ -1360,8 +1539,8 @@ fun FiltersSheet(
                     onClick = { onChange(filters.copy(status = "")) },
                     label = { Text("Todos") },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color.Black,
-                        selectedLabelColor = Color.White,
+                        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     ),
                     shape = RoundedCornerShape(999.dp),
                 )
@@ -1380,8 +1559,8 @@ fun FiltersSheet(
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true,
                             selected = filters.status == status.key,
-                            borderColor = Color(0xFF999999),
-                            selectedBorderColor = Color.Black,
+                            borderColor = MaterialTheme.colorScheme.outline,
+                            selectedBorderColor = MaterialTheme.colorScheme.onSurface,
                             selectedBorderWidth = 2.dp,
                         ),
                         shape = RoundedCornerShape(999.dp),
@@ -1435,10 +1614,6 @@ fun FiltersSheet(
                 },
                 valueRange = 0f..10f,
                 steps = 99,
-                colors = SliderDefaults.colors(
-                    thumbColor = Color.Black,
-                    activeTrackColor = Color.Black,
-                ),
             )
 
             FilterSectionTitle("Orden")
@@ -1458,10 +1633,6 @@ fun FiltersSheet(
             Button(
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.Black,
-                    contentColor = Color.White,
-                ),
                 shape = RoundedCornerShape(999.dp),
             ) { Text("Ver resultados") }
         }
@@ -1471,7 +1642,12 @@ fun FiltersSheet(
 @Composable
 fun FilterSectionTitle(text: String) {
     Spacer(Modifier.height(20.dp))
-    Text(text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+    Text(
+        text,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 15.sp,
+        color = MaterialTheme.colorScheme.primary,
+    )
     Spacer(Modifier.height(10.dp))
 }
 
@@ -1593,7 +1769,7 @@ fun EditorScreen(
         Row(
             modifier = Modifier
                 .statusBarsPadding()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = { cancel() }) {
@@ -1601,8 +1777,9 @@ fun EditorScreen(
             }
             Text(
                 if (initial == null) "Añadir juego" else "Editar juego",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.primary,
             )
         }
 
@@ -1619,7 +1796,7 @@ fun EditorScreen(
                     modifier = Modifier
                         .width(150.dp)
                         .aspectRatio(2f / 3f)
-                        .clip(RoundedCornerShape(14.dp)),
+                        .clip(RoundedCornerShape(24.dp)),
                 )
             }
             Spacer(Modifier.height(12.dp))
@@ -1627,7 +1804,7 @@ fun EditorScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = { searchCovers() },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(999.dp),
@@ -1636,23 +1813,23 @@ fun EditorScreen(
                     if (searchingCovers) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(16.dp),
-                            color = Color.Black,
+                            color = MaterialTheme.colorScheme.primary,
                             strokeWidth = 2.dp,
                         )
                     } else {
                         Icon(Icons.Filled.Image, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
                     Spacer(Modifier.width(6.dp))
-                    Text("Buscar carátula", color = Color.Black)
+                    Text("Buscar carátula")
                 }
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = { photoPicker.launch("image/*") },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(999.dp),
                 ) {
                     Icon(Icons.Filled.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Subir foto", color = Color.Black)
+                    Text("Subir foto")
                 }
             }
             if (coverFileName != null) {
@@ -1662,7 +1839,7 @@ fun EditorScreen(
                         coverFileName = null
                     },
                     modifier = Modifier.align(Alignment.CenterHorizontally),
-                ) { Text("Quitar carátula", color = Color(0xFF666666)) }
+                ) { Text("Quitar carátula", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
 
             Spacer(Modifier.height(8.dp))
@@ -1679,7 +1856,7 @@ fun EditorScreen(
                 supportingText = if (titleError) {
                     { Text("El título no puede estar vacío.") }
                 } else null,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(20.dp),
             )
 
             FilterSectionTitle("Plataforma")
@@ -1709,8 +1886,8 @@ fun EditorScreen(
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true,
                             selected = status == option,
-                            borderColor = Color(0xFF999999),
-                            selectedBorderColor = Color.Black,
+                            borderColor = MaterialTheme.colorScheme.outline,
+                            selectedBorderColor = MaterialTheme.colorScheme.onSurface,
                             selectedBorderWidth = 2.dp,
                         ),
                         shape = RoundedCornerShape(999.dp),
@@ -1725,7 +1902,7 @@ fun EditorScreen(
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Servicio (PS Plus, Game Pass…)") },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(20.dp),
                 )
             }
 
@@ -1743,7 +1920,7 @@ fun EditorScreen(
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Etiquetas (separadas por comas)") },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(20.dp),
             )
 
             Spacer(Modifier.height(16.dp))
@@ -1754,7 +1931,7 @@ fun EditorScreen(
                     .fillMaxWidth()
                     .heightIn(min = 110.dp),
                 label = { Text("Reseña") },
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(20.dp),
             )
 
             FilterSectionTitle("Nota")
@@ -1785,10 +1962,6 @@ fun EditorScreen(
                     valueRange = 0f..10f,
                     steps = 99,
                     modifier = Modifier.weight(1f),
-                    colors = SliderDefaults.colors(
-                        thumbColor = Color.Black,
-                        activeTrackColor = Color.Black,
-                    ),
                 )
             }
 
@@ -1838,11 +2011,7 @@ fun EditorScreen(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 12.dp)
-                .height(54.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color.Black,
-                contentColor = Color.White,
-            ),
+                .height(58.dp),
             shape = RoundedCornerShape(999.dp),
         ) {
             Text(
@@ -1863,7 +2032,7 @@ fun EditorScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
-                                color = Color.Black,
+                                color = MaterialTheme.colorScheme.primary,
                                 strokeWidth = 2.dp,
                             )
                             Spacer(Modifier.width(10.dp))
@@ -1895,7 +2064,7 @@ fun EditorScreen(
                                 Text(
                                     candidate.source,
                                     fontSize = 10.sp,
-                                    color = Color(0xFF777777),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -1925,7 +2094,7 @@ fun CandidateThumb(candidate: CoverCandidate) {
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(8.dp)),
+                .clip(RoundedCornerShape(16.dp)),
             contentScale = ContentScale.Crop,
         )
     } else {
@@ -1933,8 +2102,8 @@ fun CandidateThumb(candidate: CoverCandidate) {
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color(0xFFEEEEEE)),
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
             contentAlignment = Alignment.Center,
         ) {
             CircularProgressIndicator(
