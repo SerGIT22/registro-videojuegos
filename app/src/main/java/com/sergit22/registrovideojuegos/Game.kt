@@ -2,7 +2,30 @@ package com.sergit22.registrovideojuegos
 
 import java.util.Locale
 
-/** Un videojuego terminado del registro. */
+/**
+ * Estado del juego, con su etiqueta de color en la interfaz:
+ * amarillo «Lo tengo», verde «Terminado», azul «Platinado»,
+ * naranja «Suscripción», blanco «Sin empezar» y rojo «A medias».
+ */
+enum class GameStatus(val key: String, val label: String) {
+    LO_TENGO("lo_tengo", "Lo tengo"),
+    TERMINADO("terminado", "Terminado"),
+    PLATINADO("platinado", "Platinado"),
+    SUSCRIPCION("suscripcion", "Suscripción"),
+    SIN_EMPEZAR("sin_empezar", "Sin empezar"),
+    A_MEDIAS("a_medias", "A medias");
+
+    companion object {
+        /**
+         * Lee el estado guardado. Los juegos de la v1.0.0 no traen estado:
+         * nacen «Terminado», que es lo que eran en el registro original.
+         */
+        fun fromKey(key: String?): GameStatus =
+            entries.firstOrNull { it.key == key || it.label == key } ?: TERMINADO
+    }
+}
+
+/** Un videojuego del registro. */
 data class Game(
     val id: Long,
     val title: String,
@@ -12,6 +35,9 @@ data class Game(
     val review: String = "",
     val score: Double = 0.0,
     val recommend: Boolean = false,
+    val status: GameStatus = GameStatus.TERMINADO,
+    /** Servicio de suscripción (PS Plus, Game Pass…), solo con ese estado. */
+    val service: String = "",
     /** Nombre del archivo de carátula dentro de filesDir/covers, o null. */
     val coverFile: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
