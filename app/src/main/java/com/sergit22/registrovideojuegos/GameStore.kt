@@ -49,6 +49,7 @@ object GameStore {
                     review = "Mu güeno.",
                     score = 9.5,
                     recommend = true,
+                    status = GameStatus.TERMINADO,
                     coverFile = null,
                     createdAt = 1_767_000_000_000L,
                 ),
@@ -61,6 +62,7 @@ object GameStore {
                     review = "Kratos plataformero en el Grand Prix.",
                     score = 8.2,
                     recommend = true,
+                    status = GameStatus.TERMINADO,
                     // Su carátula era subida por él: placeholder hasta que la ponga.
                     coverFile = null,
                     createdAt = 1_767_100_000_000L,
@@ -80,7 +82,7 @@ object GameStore {
     fun save(context: Context, games: List<Game>) {
         val root = JSONObject()
             .put("app", "registro-videojuegos")
-            .put("version", 1)
+            .put("version", 2)
             .put("juegos", gamesToJson(games))
         File(context.filesDir, DATA_FILE).writeText(root.toString())
     }
@@ -100,7 +102,7 @@ object GameStore {
         }
         return JSONObject()
             .put("app", "registro-videojuegos")
-            .put("version", 1)
+            .put("version", 2)
             .put("juegos", array)
             .toString(2)
     }
@@ -146,6 +148,8 @@ object GameStore {
         .put("resena", game.review)
         .put("nota", game.score)
         .put("recomendado", game.recommend)
+        .put("estado", game.status.key)
+        .put("servicio", game.service)
         .put("caratula", game.coverFile ?: JSONObject.NULL)
         .put("creadoEn", game.createdAt)
 
@@ -164,6 +168,9 @@ object GameStore {
             review = obj.optString("resena"),
             score = roundToTenth(obj.optDouble("nota", 0.0)),
             recommend = obj.optBoolean("recomendado", false),
+            // Copias y datos antiguos sin estado: «Terminado» por defecto.
+            status = GameStatus.fromKey(obj.optString("estado")),
+            service = obj.optString("servicio"),
             coverFile = obj.optString("caratula").takeIf { it.isNotBlank() && it != "null" },
             createdAt = obj.optLong("creadoEn", System.currentTimeMillis()),
         )
