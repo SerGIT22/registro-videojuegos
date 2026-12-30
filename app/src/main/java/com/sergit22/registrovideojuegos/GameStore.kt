@@ -82,7 +82,7 @@ object GameStore {
     fun save(context: Context, games: List<Game>) {
         val root = JSONObject()
             .put("app", "registro-videojuegos")
-            .put("version", 2)
+            .put("version", 3)
             .put("juegos", gamesToJson(games))
         File(context.filesDir, DATA_FILE).writeText(root.toString())
     }
@@ -102,7 +102,7 @@ object GameStore {
         }
         return JSONObject()
             .put("app", "registro-videojuegos")
-            .put("version", 2)
+            .put("version", 3)
             .put("juegos", array)
             .toString(2)
     }
@@ -150,6 +150,7 @@ object GameStore {
         .put("recomendado", game.recommend)
         .put("estado", game.status.key)
         .put("servicio", game.service)
+        .put("fechaFin", game.finishedDate ?: JSONObject.NULL)
         .put("caratula", game.coverFile ?: JSONObject.NULL)
         .put("creadoEn", game.createdAt)
 
@@ -171,6 +172,8 @@ object GameStore {
             // Copias y datos antiguos sin estado: «Terminado» por defecto.
             status = GameStatus.fromKey(obj.optString("estado")),
             service = obj.optString("servicio"),
+            // Copias y datos antiguos sin fecha: null, sin inventar ninguna.
+            finishedDate = parseFinishedDate(obj.optString("fechaFin"))?.toString(),
             coverFile = obj.optString("caratula").takeIf { it.isNotBlank() && it != "null" },
             createdAt = obj.optLong("creadoEn", System.currentTimeMillis()),
         )
