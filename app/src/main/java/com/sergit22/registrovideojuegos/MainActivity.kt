@@ -1,6 +1,7 @@
 package com.sergit22.registrovideojuegos
 
 import android.graphics.Bitmap
+import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -13,7 +14,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -93,6 +98,8 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -112,11 +119,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -149,17 +162,27 @@ class MainActivity : ComponentActivity() {
 }
 
 /**
- * Tema Material 3 Expressive con esquema multicolor propio (violeta,
- * turquesa y rosa), claro u oscuro según el móvil. No se usa el color
- * dinámico del sistema: con un fondo amarillo dejaba toda la app en un
- * monocromo amarillo/oliva. Formas muy redondeadas y tipografía con
- * peso extra; los únicos colores fijos ajenos al esquema son las
+ * Tema Material 3 Expressive con el color dinámico del sistema
+ * (Android 12+), claro u oscuro según el móvil: la app respeta el
+ * color Material del fondo de pantalla, el mismo que usa el teclado.
+ * Formas muy redondeadas y tipografía con peso extra; los roles
+ * primary/secondary/tertiary del esquema dinámico se reparten por
+ * tarjetas, buscador, chips, cabeceras y detalle. En Android anterior
+ * a 12 se usa el esquema expresivo propio violeta/turquesa/rosa como
+ * reserva. Los únicos colores fijos ajenos al esquema son las
  * etiquetas de estado.
  */
 @Composable
 fun RegistroTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
-    val colorScheme = if (dark) expressiveDarkScheme() else expressiveLightScheme()
+    val context = LocalContext.current
+    val colorScheme = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            if (dark) dynamicDarkColorScheme(context)
+            else dynamicLightColorScheme(context)
+        dark -> expressiveDarkScheme()
+        else -> expressiveLightScheme()
+    }
     val baseTypography = Typography()
     MaterialTheme(
         colorScheme = colorScheme,
@@ -196,7 +219,7 @@ fun RegistroTheme(content: @Composable () -> Unit) {
     )
 }
 
-/** Esquema expresivo claro multicolor: violeta, turquesa y rosa. */
+/** Esquema expresivo claro de reserva (Android <12): violeta, turquesa y rosa. */
 private fun expressiveLightScheme() = lightColorScheme(
     primary = Color(0xFF6C3CE9),
     onPrimary = Color.White,
@@ -229,7 +252,7 @@ private fun expressiveLightScheme() = lightColorScheme(
     outlineVariant = Color(0xFFCBC3DA),
 )
 
-/** Esquema expresivo oscuro multicolor, con superficies lavanda visibles. */
+/** Esquema expresivo oscuro de reserva (Android <12), superficies lavanda. */
 private fun expressiveDarkScheme() = darkColorScheme(
     primary = Color(0xFFCBB8FF),
     onPrimary = Color(0xFF34107A),
@@ -290,8 +313,9 @@ fun accentColors(index: Int): AccentColors {
 }
 
 /**
- * Acento estable de cada juego (violeta, turquesa o rosa según su id y
- * título): no cambia al hacer scroll ni entre pestañas.
+ * Acento estable de cada juego (primary, secondary o tertiary del
+ * esquema según su id y título): no cambia al hacer scroll ni entre
+ * pestañas.
  */
 @Composable
 fun gameAccent(game: Game): AccentColors =
@@ -909,7 +933,7 @@ fun HomeScreen(
     }
 }
 
-/** Una opción del menú inferior flotante, con indicador en píldora. */
+/** Una opción del menú inferior flotante: solo icono, sin texto. */
 @Composable
 fun FloatingNavItem(
     selected: Boolean,
@@ -918,32 +942,53 @@ fun FloatingNavItem(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = RoundedCornerShape(999.dp),
-        color = if (selected) {
+    // El icono elegido crece con un muelle suave y el indicador en
+    // píldora aparece con transición de color.
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) 1.18f else 1f,
+        animationSpec = spring(dampingRatio = 0.45f, stiffness = 420f),
+        label = "navIconScale",
+    )
+    val indicatorColor by animateColorAsState(
+        targetValue = if (selected) {
             MaterialTheme.colorScheme.secondaryContainer
         } else {
             Color.Transparent
         },
-        contentColor = if (selected) {
+        label = "navIndicator",
+    )
+    val iconColor by animateColorAsState(
+        targetValue = if (selected) {
             MaterialTheme.colorScheme.onSecondaryContainer
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         },
+        label = "navIconColor",
+    )
+    Surface(
+        onClick = onClick,
+        modifier = modifier.semantics {
+            role = Role.Tab
+            this.selected = selected
+            stateDescription = if (selected) "Seleccionada" else "No seleccionada"
+        },
+        shape = RoundedCornerShape(999.dp),
+        color = indicatorColor,
+        contentColor = iconColor,
     ) {
-        Column(
-            modifier = Modifier.padding(vertical = 7.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        Box(
+            modifier = Modifier.padding(vertical = 9.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = label, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.height(2.dp))
-            Text(
-                label,
-                fontSize = 12.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                maxLines = 1,
+            Icon(
+                icon,
+                contentDescription = label,
+                modifier = Modifier
+                    .size(29.dp)
+                    .graphicsLayer {
+                        scaleX = iconScale
+                        scaleY = iconScale
+                    },
             )
         }
     }
@@ -969,7 +1014,7 @@ fun GamesGrid(games: List<Game>, onOpenGame: (Game) -> Unit) {
         columns = GridCells.Fixed(2),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            start = 16.dp, end = 16.dp, top = 16.dp, bottom = 110.dp,
+            start = 16.dp, end = 16.dp, top = 16.dp, bottom = 100.dp,
         ),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -1170,92 +1215,124 @@ fun LabelsTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FilterChip(
-                selected = !byGenre,
-                onClick = {
-                    if (byGenre) hapticTick()
-                    byGenre = false
-                },
-                label = { Text("Plataforma") },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ),
-                shape = RoundedCornerShape(999.dp),
-            )
-            FilterChip(
-                selected = byGenre,
-                onClick = {
-                    if (!byGenre) hapticTick()
-                    byGenre = true
-                },
-                label = { Text("Género") },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                ),
-                shape = RoundedCornerShape(999.dp),
-            )
+        // Plataforma/Género a la izquierda y, arriba a la derecha, la
+        // píldora compacta de visualización: solo iconos, sin texto.
+        // Si la pantalla es estrecha, la píldora baja a su propia fila
+        // alineada a la derecha para no apretar los chips.
+        val groupChips: @Composable () -> Unit = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = !byGenre,
+                    onClick = {
+                        if (byGenre) hapticTick()
+                        byGenre = false
+                    },
+                    label = { Text("Plataforma") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
+                    shape = RoundedCornerShape(999.dp),
+                )
+                FilterChip(
+                    selected = byGenre,
+                    onClick = {
+                        if (!byGenre) hapticTick()
+                        byGenre = true
+                    },
+                    label = { Text("Género") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    ),
+                    shape = RoundedCornerShape(999.dp),
+                )
+            }
         }
-
-        // Selector de visualización: Grande, Pequeña, Lista o Compacta.
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            shape = RoundedCornerShape(999.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-        ) {
-            Row(
-                modifier = Modifier.padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+        val viewPill: @Composable () -> Unit = {
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
             ) {
-                LabelsView.entries.forEach { option ->
-                    val selected = view == option
-                    Surface(
-                        onClick = { chooseView(option) },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            Color.Transparent
-                        },
-                        contentColor = if (selected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(vertical = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Icon(
-                                when (option) {
-                                    LabelsView.GRANDE -> Icons.Filled.GridView
-                                    LabelsView.PEQUENA -> Icons.Filled.Apps
-                                    LabelsView.LISTA -> Icons.AutoMirrored.Filled.List
-                                    LabelsView.COMPACTA -> Icons.Filled.ViewHeadline
+                Row(
+                    modifier = Modifier.padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    LabelsView.entries.forEach { option ->
+                        val selected = view == option
+                        val indicatorColor by animateColorAsState(
+                            targetValue = if (selected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                Color.Transparent
+                            },
+                            label = "viewIndicator",
+                        )
+                        val iconColor by animateColorAsState(
+                            targetValue = if (selected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            label = "viewIconColor",
+                        )
+                        Surface(
+                            onClick = { chooseView(option) },
+                            modifier = Modifier
+                                .size(36.dp)
+                                .semantics {
+                                    role = Role.RadioButton
+                                    this.selected = selected
+                                    stateDescription =
+                                        if (selected) "Seleccionada" else "No seleccionada"
                                 },
-                                contentDescription = "Vista ${option.label}",
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Text(
-                                option.label,
-                                fontSize = 11.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1,
-                            )
+                            shape = CircleShape,
+                            color = indicatorColor,
+                            contentColor = iconColor,
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    when (option) {
+                                        LabelsView.GRANDE -> Icons.Filled.GridView
+                                        LabelsView.PEQUENA -> Icons.Filled.Apps
+                                        LabelsView.LISTA -> Icons.AutoMirrored.Filled.List
+                                        LabelsView.COMPACTA -> Icons.Filled.ViewHeadline
+                                    },
+                                    contentDescription = "Vista ${option.label}",
+                                    modifier = Modifier.size(19.dp),
+                                )
+                            }
                         }
                     }
                 }
             }
         }
+        BoxWithConstraints(
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp),
+        ) {
+            if (maxWidth >= 400.dp) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    groupChips()
+                    Spacer(Modifier.weight(1f))
+                    viewPill()
+                }
+            } else {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    groupChips()
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        viewPill()
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
 
         if (games.isEmpty()) {
             EmptyMessage("Todavía no hay juegos. Pulsa el + para apuntar el primero.")
@@ -1297,7 +1374,7 @@ fun LabelsTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
                 columns = GridCells.Fixed(if (view == LabelsView.GRANDE) 2 else 3),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp,
+                    start = 16.dp, end = 16.dp, top = 4.dp, bottom = 100.dp,
                 ),
                 horizontalArrangement = Arrangement.spacedBy(
                     if (view == LabelsView.GRANDE) 12.dp else 8.dp,
@@ -1326,7 +1403,7 @@ fun LabelsTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
             LabelsView.LISTA, LabelsView.COMPACTA -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp,
+                    start = 16.dp, end = 16.dp, top = 4.dp, bottom = 100.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(
                     if (view == LabelsView.LISTA) 10.dp else 6.dp,
