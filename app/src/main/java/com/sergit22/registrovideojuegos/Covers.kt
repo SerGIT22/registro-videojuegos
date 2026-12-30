@@ -49,6 +49,17 @@ object Covers {
     ): List<CoverCandidate> {
         val query = title.trim()
         if (query.isEmpty()) return emptyList()
+        // Blindaje total: ninguna fuente ni el procesado final puede
+        // cerrar la app; si algo inesperado pasa, se devuelve vacío y
+        // el editor enseña el mensaje en llano de siempre.
+        return runCatching { searchInner(query, type) }
+            .getOrDefault(emptyList())
+    }
+
+    private fun searchInner(
+        query: String,
+        type: MediaType,
+    ): List<CoverCandidate> {
         val results = mutableListOf<CoverCandidate>()
         when (type) {
             MediaType.VIDEOJUEGO -> {
@@ -79,7 +90,15 @@ object Covers {
                 type != MediaType.VIDEOJUEGO ||
                     similarity(query, it.title) >= 30
             }
+            .filter { it.urls.isNotEmpty() }
             .distinctBy { normalize(it.title) + "|" + (it.year ?: "") }
+            // Causa del cierre con «Daredevil» (v2.3.2): Apple devuelve
+            // varias temporadas con la MISMA carátula y años distintos
+            // («Daredevil, Seasons 1 – 3» 2015/2016/2018, misma URL);
+            // la parrilla del selector usa la primera URL como clave y
+            // Compose cierra con claves duplicadas. Una candidata por
+            // carátula, además de por título+año.
+            .distinctBy { it.urls.first() }
             .sortedByDescending { similarity(query, it.title) }
             .take(12)
     }
@@ -220,9 +239,15 @@ object Covers {
                     if (artwork.isBlank()) continue
                     val collection = item.optString("collectionName")
                     if (collection.isBlank()) continue
-                    // «Breaking Bad, Season 1» -> «Breaking Bad».
+                    // «Breaking Bad, Season 1» -> «Breaking Bad»;
+                    // «Daredevil, Seasons 1 – 3» -> «Daredevil».
                     val name = collection
-                        .replace(Regex("(?i),?\\s+(season|temporada)\\s+\\d+.*$"), "")
+                        .replace(
+                            Regex(
+                                "(?i),?\\s+(seasons?|temporadas?)\\s+\\d+.*$",
+                            ),
+                            "",
+                        )
                         .replace(Regex("(?i),?\\s+the complete series.*$"), "")
                         .trim()
                     if (similarity(query, name) < 30) continue
