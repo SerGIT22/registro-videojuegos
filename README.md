@@ -18,8 +18,11 @@ las etiquetas de estado conservan siempre sus colores. Menú inferior
 flotante de cuatro pestañas solo con iconos, que se animan al cambiar de
 sección, con vibración háptica sutil al cambiar y al seleccionar: **Buscar**
 (búsqueda completa con filtros por plataforma, género, etiqueta,
-estado, tipo, recomendación y nota mínima), **Listado** (todo el ocio,
-con selector Todo/Juegos/Películas/Series),
+estado, tipo, recomendación y nota mínima), **Galería** (mosaico
+enmarcado con las carátulas de lo jugado y visto, con filtros
+Todo/Terminados y vistas/Este año/Juegos/Películas y series y título
+editable; se exporta como foto PNG a la galería del móvil o se
+comparte),
 **Biblioteca** (icono de libros; agrupados por plataforma, género o
 tipo, o listado plano de todo por orden alfabético con cabeceras de
 letra; arriba, en una sola fila, dos píldoras compactas de iconos:
@@ -124,10 +127,12 @@ publicar nunca un APK mal firmado.
 
 - `app/src/main/java/com/sergit22/registrovideojuegos/`
   - `MainActivity.kt` — toda la interfaz Compose (pestañas Buscar,
-    Listado, Etiquetas y Calendario, detalle, editor, filtros).
+    Galería, Biblioteca y Calendario, detalle, editor, filtros).
   - `Game.kt` — modelo (tipo, estados con color) y listas de
     plataformas y géneros por tipo.
   - `GameStore.kt` — guardado en JSON local y copia de seguridad.
+  - `Gallery.kt` — segunda sección Galería: mosaico enmarcado y
+    exportación como foto PNG (MediaStore y compartir).
   - `Covers.kt` — búsqueda de carátulas en Steam/GOG, TVMaze y Apple.
   - `Updater.kt` — comprobación y descarga de actualizaciones.
 - `.github/workflows/build-release.yml` — compilación y publicación
