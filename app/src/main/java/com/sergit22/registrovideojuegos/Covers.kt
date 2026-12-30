@@ -69,6 +69,16 @@ object Covers {
             }
         }
         return results
+            // En videojuegos, Steam/GOG devuelven ruido sin relación
+            // cuando el título no es un juego («Avengers Doomsday»
+            // traía Repella Fella y demás): mismo criterio de parecido
+            // que descarta el ruido en películas/series. En series no
+            // se aplica porque TVMaze devuelve el nombre original
+            // («Juego de tronos» -> «Game of Thrones», parecido 0).
+            .filter {
+                type != MediaType.VIDEOJUEGO ||
+                    similarity(query, it.title) >= 30
+            }
             .distinctBy { normalize(it.title) + "|" + (it.year ?: "") }
             .sortedByDescending { similarity(query, it.title) }
             .take(12)
