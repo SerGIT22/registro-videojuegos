@@ -1,29 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ocio en general: pantalla blanca con play violeta y botones de colores de estado (vector, sin binarios) -->
+<!-- Ocio minimalista: marco de pantalla fino con play, todo dentro de la zona segura central (66dp) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Pantalla -->
+    <!-- Marco de pantalla -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M24,30 L84,30 C89,30 92,33 92,38 L92,68 C92,73 89,76 84,76 L24,76 C19,76 16,73 16,68 L16,38 C16,33 19,30 24,30 Z" />
+        android:strokeColor="#F3EFFF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M38,36 L70,36 C74.9,36 79,40.1 79,45 L79,63 C79,67.9 74.9,72 70,72 L38,72 C33.1,72 29,67.9 29,63 L29,45 C29,40.1 33.1,36 38,36 Z" />
     <!-- Play -->
     <path
-        android:fillColor="#6C3CE9"
-        android:pathData="M46,42 L68,53 L46,64 Z" />
-    <!-- Botones de mando bajo la pantalla, colores de estado -->
-    <path
-        android:fillColor="#FFD600"
-        android:pathData="M36,86 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
-    <path
-        android:fillColor="#2E7D32"
-        android:pathData="M48,86 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
-    <path
-        android:fillColor="#1565C0"
-        android:pathData="M60,86 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
-    <path
-        android:fillColor="#C62828"
-        android:pathData="M72,86 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+        android:fillColor="#FFC400"
+        android:pathData="M48,45.5 C48,43.9 49.8,42.9 51.2,43.8 L64.8,52.3 C66.2,53.2 66.2,55.2 64.8,56.1 L51.2,64.6 C49.8,65.5 48,64.5 48,62.9 Z" />
 </vector>
