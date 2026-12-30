@@ -14,8 +14,8 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -51,6 +52,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -127,7 +131,7 @@ fun galleryColumns(count: Int): Int = when {
     else -> 10
 }
 
-/** Datos discretos bajo el título: total y nota media. */
+/** Datos discretos bajo el título: total y nota media, en gris. */
 fun galleryStats(games: List<Game>): String {
     if (games.isEmpty()) return ""
     val noun = if (games.size == 1) "registro" else "registros"
@@ -135,11 +139,14 @@ fun galleryStats(games: List<Game>): String {
     return "${games.size} $noun · nota media ${formatScore(average)}"
 }
 
-// Colores fijos del marco: la foto debe verse bien en cualquier
-// fondo, así que no depende del color dinámico del móvil.
-private val FrameBackground = Color(0xFF241243)
-private val FrameGold = Color(0xFFFFC400)
-private val FrameCream = Color(0xFFFFF6E0)
+// Marco minimalista: blanco roto y grises, fijo para que la foto
+// se vea bien compartida en cualquier sitio, sin depender del
+// color dinámico del móvil.
+private val FrameBackground = Color(0xFFFAFAF7)
+private val FrameTitle = Color(0xFF1A1A1A)
+private val FrameMuted = Color(0xFF8A8A85)
+private val FramePlaceholder = Color(0xFFECECE8)
+private val FramePlaceholderText = Color(0xFF55554F)
 
 @Composable
 fun GalleryTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
@@ -276,45 +283,42 @@ private fun GalleryFramePreview(
 ) {
     val columns = galleryColumns(games.size)
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(20.dp),
         color = FrameBackground,
-        contentColor = FrameCream,
-        shadowElevation = 8.dp,
+        contentColor = FrameTitle,
+        shadowElevation = 2.dp,
     ) {
         Column(
-            modifier = Modifier
-                .padding(10.dp)
-                .border(2.dp, FrameGold, RoundedCornerShape(16.dp))
-                .padding(horizontal = 16.dp, vertical = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 26.dp),
         ) {
             Text(
                 title,
                 fontSize = 24.sp,
-                fontWeight = FontWeight.ExtraBold,
-                textAlign = TextAlign.Center,
-                color = FrameCream,
+                fontWeight = FontWeight.SemiBold,
+                color = FrameTitle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 stats,
                 fontSize = 13.sp,
-                textAlign = TextAlign.Center,
-                color = FrameGold,
+                color = FrameMuted,
             )
-            Spacer(Modifier.height(14.dp))
-            games.chunked(columns).forEach { rowGames ->
+            Spacer(Modifier.height(20.dp))
+            games.chunked(columns).forEachIndexed { rowIndex, rowGames ->
+                if (rowIndex > 0) Spacer(Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     rowGames.forEach { game ->
-                        CoverImage(
+                        GalleryCoverImage(
                             game = game,
                             modifier = Modifier
                                 .weight(1f)
                                 .aspectRatio(2f / 3f)
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(10.dp))
                                 .clickable { onOpenGame(game) },
                         )
                     }
@@ -323,14 +327,49 @@ private fun GalleryFramePreview(
                         Spacer(Modifier.weight(1f))
                     }
                 }
-                Spacer(Modifier.height(6.dp))
             }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Registro de ocio",
-                fontSize = 11.sp,
-                color = FrameCream.copy(alpha = 0.75f),
-            )
+        }
+    }
+}
+
+/** Carátula en la galería; sin carátula, marcador gris minimalista. */
+@Composable
+private fun GalleryCoverImage(game: Game, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val file = remember(game.coverFile) { GameStore.coverFile(context, game) }
+    val bitmap by produceState<Bitmap?>(initialValue = null, file?.absolutePath, file?.length()) {
+        value = if (file == null) null
+        else withContext(Dispatchers.IO) { Covers.loadFileBitmap(file) }
+    }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap!!.asImageBitmap(),
+            contentDescription = "Carátula de ${game.title}",
+            modifier = modifier,
+            contentScale = ContentScale.Crop,
+        )
+    } else {
+        Box(
+            modifier = modifier.background(FramePlaceholder),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    game.title.trim().firstOrNull()?.uppercase() ?: "?",
+                    color = FramePlaceholderText,
+                    fontSize = 36.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    game.title,
+                    color = FrameMuted,
+                    fontSize = 11.sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
         }
     }
 }
@@ -338,10 +377,6 @@ private fun GalleryFramePreview(
 // ---------- foto exportada (Canvas, sin captura de pantalla) ----------
 
 private const val PHOTO_WIDTH = 1600
-private val PlaceholderPalette = intArrayOf(
-    0xFF6A4C93.toInt(), 0xFF1982C4.toInt(), 0xFF8AC926.toInt(),
-    0xFFFF595E.toInt(), 0xFFFFCA3A.toInt(), 0xFF2A9D8F.toInt(),
-)
 
 /** Dibuja el marco completo en un Bitmap de buena resolución. */
 fun drawGalleryPhoto(
@@ -352,12 +387,12 @@ fun drawGalleryPhoto(
 ): Bitmap {
     val columns = galleryColumns(games.size)
     val rows = (games.size + columns - 1) / columns
-    val framePad = 72f
-    val gap = 16f
+    val framePad = 96f
+    val gap = 24f
     val cellWidth = (PHOTO_WIDTH - framePad * 2 - gap * (columns - 1)) / columns
     val cellHeight = cellWidth * 1.5f
-    val headerHeight = 250f
-    val footerHeight = 110f
+    val headerHeight = 216f
+    val footerHeight = 0f
     val mosaicHeight = rows * cellHeight + gap * (rows - 1)
     val height = (framePad + headerHeight + mosaicHeight + footerHeight + framePad)
         .toInt()
@@ -366,33 +401,25 @@ fun drawGalleryPhoto(
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    // Fondo violeta profundo y marco dorado interior.
-    paint.color = 0xFF241243.toInt()
+    // Fondo blanco roto, sin borde ni adornos.
+    paint.color = 0xFFFAFAF7.toInt()
     canvas.drawRect(0f, 0f, PHOTO_WIDTH.toFloat(), height.toFloat(), paint)
-    paint.style = Paint.Style.STROKE
-    paint.strokeWidth = 6f
-    paint.color = 0xFFFFC400.toInt()
-    canvas.drawRoundRect(
-        RectF(36f, 36f, PHOTO_WIDTH - 36f, height - 36f),
-        40f, 40f, paint,
-    )
-    paint.style = Paint.Style.FILL
 
-    // Título y datos.
-    paint.textAlign = Paint.Align.CENTER
+    // Título discreto a la izquierda y datos en gris debajo.
+    paint.textAlign = Paint.Align.LEFT
     paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-    paint.color = 0xFFFFF6E0.toInt()
-    paint.textSize = 92f
+    paint.color = 0xFF1A1A1A.toInt()
+    paint.textSize = 76f
     canvas.drawText(
         ellipsize(paint, title, PHOTO_WIDTH - framePad * 2),
-        PHOTO_WIDTH / 2f,
-        framePad + 105f,
+        framePad,
+        framePad + 76f,
         paint,
     )
     paint.typeface = Typeface.DEFAULT
-    paint.textSize = 48f
-    paint.color = 0xFFFFC400.toInt()
-    canvas.drawText(stats, PHOTO_WIDTH / 2f, framePad + 180f, paint)
+    paint.textSize = 42f
+    paint.color = 0xFF8A8A85.toInt()
+    canvas.drawText(stats, framePad, framePad + 144f, paint)
 
     // Mosaico de carátulas.
     games.forEachIndexed { index, game ->
@@ -404,15 +431,6 @@ fun drawGalleryPhoto(
         drawCoverCell(context, canvas, paint, game, dest)
     }
 
-    // Pie discreto.
-    paint.textSize = 40f
-    paint.color = 0xBFFFF6E0.toInt()
-    canvas.drawText(
-        "Registro de ocio",
-        PHOTO_WIDTH / 2f,
-        height - framePad - 18f,
-        paint,
-    )
     return bitmap
 }
 
@@ -423,7 +441,7 @@ private fun drawCoverCell(
     game: Game,
     dest: RectF,
 ) {
-    val radius = 22f
+    val radius = 28f
     val clip = Path().apply { addRoundRect(dest, radius, radius, Path.Direction.CW) }
     canvas.save()
     canvas.clipPath(clip)
@@ -444,16 +462,13 @@ private fun drawCoverCell(
         }
         canvas.drawBitmap(cover, src, dest, paint)
     } else {
-        // Sin carátula: marcador con inicial y color, como en la app.
-        paint.color = PlaceholderPalette[
-            Math.floorMod(game.id * 31 + game.title.hashCode(), PlaceholderPalette.size.toLong())
-                .toInt()
-        ]
+        // Sin carátula: marcador gris minimalista con la inicial.
+        paint.color = 0xFFECECE8.toInt()
         canvas.drawRect(dest, paint)
-        paint.color = 0xFFFFFFFF.toInt()
+        paint.color = 0xFF55554F.toInt()
         paint.textAlign = Paint.Align.CENTER
         paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        paint.textSize = dest.width() * 0.42f
+        paint.textSize = dest.width() * 0.36f
         canvas.drawText(
             game.title.trim().firstOrNull()?.uppercase() ?: "?",
             dest.centerX(),
@@ -462,6 +477,7 @@ private fun drawCoverCell(
         )
         if (dest.width() > 220f) {
             paint.typeface = Typeface.DEFAULT
+            paint.color = 0xFF8A8A85.toInt()
             paint.textSize = 34f
             canvas.drawText(
                 ellipsize(paint, game.title, dest.width() - 24f),
