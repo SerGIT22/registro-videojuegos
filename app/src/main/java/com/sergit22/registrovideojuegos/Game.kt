@@ -5,7 +5,9 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Estado del juego, con su etiqueta de color en la interfaz:
+ * Estados del juego, cada uno con su etiqueta de color en la interfaz.
+ * Un juego puede llevar varios a la vez (Terminado + Platinado,
+ * Lo tengo + A medias, Suscripción + Terminado…), siempre al menos uno:
  * amarillo «Lo tengo», verde «Terminado», azul «Platinado»,
  * naranja «Suscripción», blanco «Sin empezar» y rojo «A medias».
  */
@@ -23,7 +25,11 @@ enum class GameStatus(val key: String, val label: String) {
          * nacen «Terminado», que es lo que eran en el registro original.
          */
         fun fromKey(key: String?): GameStatus =
-            entries.firstOrNull { it.key == key || it.label == key } ?: TERMINADO
+            fromKeyOrNull(key) ?: TERMINADO
+
+        /** Como [fromKey], pero null si la clave no es un estado conocido. */
+        fun fromKeyOrNull(key: String?): GameStatus? =
+            entries.firstOrNull { it.key == key || it.label == key }
     }
 }
 
@@ -37,7 +43,8 @@ data class Game(
     val review: String = "",
     val score: Double = 0.0,
     val recommend: Boolean = false,
-    val status: GameStatus = GameStatus.TERMINADO,
+    /** Estados del juego, varios a la vez si hace falta; nunca vacío. */
+    val statuses: List<GameStatus> = listOf(GameStatus.TERMINADO),
     /** Servicio de suscripción (PS Plus, Game Pass…), solo con ese estado. */
     val service: String = "",
     /** Fecha en que lo terminó, ISO yyyy-MM-dd, o null si no la ha puesto. */
@@ -84,3 +91,15 @@ fun formatScore(score: Double): String =
 /** Redondea a la décima exacta y limita al rango 0..10. */
 fun roundToTenth(value: Double): Double =
     (Math.round(value * 10.0) / 10.0).coerceIn(0.0, 10.0)
+
+/** True si el juego lleva ese estado entre los suyos. */
+fun Game.hasStatus(status: GameStatus): Boolean = status in statuses
+
+/**
+ * Deja una lista de estados lista para guardar: sin repetidos, en el
+ * orden del selector y nunca vacía (sin ninguno, «Terminado», que es
+ * lo que eran los juegos del registro original).
+ */
+fun normalizeStatuses(statuses: Collection<GameStatus>): List<GameStatus> =
+    GameStatus.entries.filter { it in statuses }
+        .ifEmpty { listOf(GameStatus.TERMINADO) }
