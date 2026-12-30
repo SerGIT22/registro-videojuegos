@@ -1,5 +1,7 @@
 package com.sergit22.registrovideojuegos
 
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
@@ -38,6 +40,8 @@ data class Game(
     val status: GameStatus = GameStatus.TERMINADO,
     /** Servicio de suscripción (PS Plus, Game Pass…), solo con ese estado. */
     val service: String = "",
+    /** Fecha en que lo terminó, ISO yyyy-MM-dd, o null si no la ha puesto. */
+    val finishedDate: String? = null,
     /** Nombre del archivo de carátula dentro de filesDir/covers, o null. */
     val coverFile: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
@@ -56,6 +60,22 @@ val GENRES = listOf(
     "Acción", "Aventura", "RPG", "Plataformas", "Shooter", "Estrategia",
     "Deportes", "Carreras", "Puzzle", "Terror", "Simulación", "Lucha", "Otro",
 )
+
+/** Lee una fecha ISO yyyy-MM-dd guardada; null si no hay o no es válida. */
+fun parseFinishedDate(iso: String?): LocalDate? =
+    iso?.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+
+/** Fecha larga en español: «30 de diciembre de 2026». */
+fun formatFinishedDateLong(date: LocalDate): String =
+    date.format(
+        DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", Locale("es", "ES")),
+    )
+
+/** Fecha corta en español: «30 dic 2026». */
+fun formatFinishedDateShort(date: LocalDate): String =
+    date.format(
+        DateTimeFormatter.ofPattern("d MMM yyyy", Locale("es", "ES")),
+    )
 
 /** Nota con coma decimal, como se escribe en España: 8,2 */
 fun formatScore(score: Double): String =
