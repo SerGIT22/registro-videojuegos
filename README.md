@@ -6,9 +6,9 @@ plataforma, género, etiquetas, reseña, nota de 0 a 10 con décimas
 «Lo tengo», verde «Terminado», azul «Platinado», naranja «Suscripción»
 con su servicio, blanco «Sin empezar» y rojo «A medias»).
 
-Galería de miniaturas con color Material 3 Expressive: en Android 12 o
-superior usa el color dinámico del sistema (claro u oscuro según el
-móvil) y en versiones anteriores un esquema expresivo propio; las
+Galería de miniaturas con color Material 3 Expressive: esquema
+multicolor propio (violeta, turquesa y rosa, claro u oscuro según el
+móvil) repartido por tarjetas, buscador, barra inferior y detalle; las
 etiquetas de estado conservan siempre sus colores. Barra inferior de
 tres pestañas: **Buscar**
 (búsqueda completa con filtros por plataforma, género, etiqueta,
