@@ -7,6 +7,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.text.Normalizer
 
 /** Una carátula candidata encontrada en internet. */
 data class CoverCandidate(
@@ -14,18 +15,33 @@ data class CoverCandidate(
     val source: String,
     /** URLs a probar en orden: primero la vertical grande, luego alternativas. */
     val urls: List<String>,
+    /** Año de estreno si la fuente lo da, para distinguir remakes. */
+    val year: Int? = null,
 )
 
 /**
- * Búsqueda de carátulas según el tipo: Steam y GOG para videojuegos,
- * TVMaze para series e iTunes (Apple) para películas. Sin claves ni
- * cuentas. Si una fuente falla (sin red, cambio de API…), se sigue
- * con la otra o con la foto propia. Fuera del hilo principal.
+ * Búsqueda de carátulas según el tipo, sin claves ni cuentas:
+ * - Videojuegos: Steam y GOG.
+ * - Películas: Apple/iTunes en varios países y variantes del título,
+ *   más Wikipedia (resolviendo el título en español a la ficha
+ *   original vía Wikidata, que es donde está el póster).
+ * - Series: TVMaze, Apple/iTunes y Wikipedia igual que películas.
+ *
+ * Diagnóstico v2.1.3: iTunes con media=movie o entity=movie devuelve
+ * cero siempre; sin filtro de medio solo trae películas si el título
+ * coincide con su catálogo del país (ES casi nunca, US a veces), así
+ * que un título en español como «Interestelar» no aparecía nunca.
+ * TVMaze sí entiende alias en español («Juego de tronos»). Wikidata
+ * resuelve «El padrino»/«Todo a la vez…» a la obra y la Wikipedia en
+ * inglés sirve el póster en su resumen, cosa que pageimages no hace
+ * con imágenes no libres.
+ *
+ * Si una fuente falla se sigue con las demás. Fuera del hilo principal.
  */
 object Covers {
 
     private const val USER_AGENT =
-        "Mozilla/5.0 (Linux; Android 14) RegistroOcio/2.0"
+        "Mozilla/5.0 (Linux; Android 14) RegistroOcio/2.1"
 
     fun search(
         title: String,
@@ -39,13 +55,120 @@ object Covers {
                 runCatching { results += searchSteam(query) }
                 runCatching { results += searchGog(query) }
             }
-            MediaType.SERIE -> runCatching { results += searchTvMaze(query) }
-            MediaType.PELICULA -> runCatching { results += searchItunes(query) }
+            MediaType.SERIE -> {
+                for (variant in variants(query)) {
+                    runCatching { results += searchTvMaze(variant) }
+                    if (results.any { similarity(query, it.title) >= 90 }) break
+                }
+                runCatching { results += searchItunesTv(query) }
+                runCatching { results += searchWikipedia(query, type) }
+            }
+            MediaType.PELICULA -> {
+                runCatching { results += searchItunesMovies(query) }
+                runCatching { results += searchWikipedia(query, type) }
+            }
         }
-        return results.distinctBy { it.urls.firstOrNull() }
+        return results
+            .distinctBy { normalize(it.title) + "|" + (it.year ?: "") }
+            .sortedByDescending { similarity(query, it.title) }
+            .take(12)
     }
 
-    /** Series en TVMaze, sin clave: póster vertical original y mediano. */
+    // ---------- variantes y parecido ----------
+
+    /** El título tal cual, sin acentos y sin artículo inicial. */
+    private fun variants(query: String): List<String> {
+        val out = mutableListOf(query)
+        val plain = stripAccents(query)
+        if (plain != query) out += plain
+        val noArticle = query.replace(
+            Regex("(?i)^(el|la|los|las|un|una|the|a|an)\\s+"),
+            "",
+        )
+        if (noArticle != query) out += noArticle
+        // Sin el año entre paréntesis si lo escribió: «Coco (2017)».
+        val noYear = query.replace(Regex("\\s*\\(\\d{4}\\)\\s*$"), "")
+        if (noYear != query) out += noYear
+        return out.distinct()
+    }
+
+    private fun stripAccents(text: String): String =
+        Normalizer.normalize(text, Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+
+    private fun normalize(text: String): String =
+        stripAccents(text.lowercase())
+            .replace(Regex("[^a-z0-9ñ ]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+
+    /** 100 = mismo título; menos según se parezca. */
+    private fun similarity(query: String, candidate: String): Int {
+        val q = normalize(query)
+        val c = normalize(candidate)
+        if (q.isEmpty() || c.isEmpty()) return 0
+        if (q == c) return 100
+        // «Coco (2009)» o «Game of Thrones, Season 8» cuentan como el título.
+        val cBase = c.replace(Regex("\\s+(season|temporada)\\s+\\d+.*$"), "")
+            .replace(Regex("\\s+\\d{4}$"), "").trim()
+        if (q == cBase) return 95
+        if (c.startsWith(q) || q.startsWith(c)) return 80
+        val qWords = q.split(" ").toSet()
+        val cWords = c.split(" ").toSet()
+        val common = qWords.intersect(cWords).size
+        if (common == 0) return 0
+        return 30 + 40 * common / maxOf(qWords.size, cWords.size)
+    }
+
+    // ---------- películas: iTunes ----------
+
+    /**
+     * iTunes sin filtro de medio (con media=movie devuelve cero),
+     * en ES y US y con variantes: el catálogo de películas de Apple
+     * es por país y el título español casi nunca está en el de ES.
+     */
+    private fun searchItunesMovies(query: String): List<CoverCandidate> {
+        val candidates = mutableListOf<CoverCandidate>()
+        for (variant in variants(query).take(3)) {
+            for (country in listOf("ES", "US", "MX")) {
+                runCatching { candidates += itunesMovies(variant, country) }
+            }
+            if (candidates.any { similarity(query, it.title) >= 95 }) break
+        }
+        return candidates
+    }
+
+    private fun itunesMovies(query: String, country: String): List<CoverCandidate> {
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        val url = "https://itunes.apple.com/search?term=$encoded" +
+            "&limit=50&country=$country"
+        val results = JSONObject(httpGetText(url)).optJSONArray("results")
+            ?: return emptyList()
+        val candidates = mutableListOf<CoverCandidate>()
+        for (i in 0 until results.length()) {
+            val item = results.getJSONObject(i)
+            if (item.optString("kind") != "feature-movie") continue
+            val artwork = item.optString("artworkUrl100")
+            if (artwork.isBlank()) continue
+            val name = item.optString("trackName", query)
+            // Apple devuelve mucho ruido: solo lo que se parece al título.
+            if (similarity(query, name) < 30) continue
+            candidates += CoverCandidate(
+                title = name,
+                source = "Apple",
+                urls = listOf(
+                    artwork.replace("100x100bb", "600x600bb"),
+                    artwork,
+                ).distinct(),
+                year = item.optString("releaseDate").take(4).toIntOrNull(),
+            )
+        }
+        return candidates
+    }
+
+    // ---------- series: TVMaze e iTunes ----------
+
+    /** Series en TVMaze, sin clave: entiende alias en español. */
     private fun searchTvMaze(query: String): List<CoverCandidate> {
         val encoded = URLEncoder.encode(query, "UTF-8")
         val array = org.json.JSONArray(
@@ -64,42 +187,176 @@ object Covers {
                 title = show.optString("name", query),
                 source = "TVMaze",
                 urls = urls,
+                year = show.optString("premiered").take(4).toIntOrNull(),
             )
         }
         return candidates
     }
 
-    /**
-     * Películas en iTunes Search (Apple), sin clave. Ojo: con
-     * media=movie la API devuelve cero resultados; sin filtro de medio
-     * y country=ES sí trae películas, que se filtran por
-     * kind=feature-movie. El póster viene a 100x100 y se pide a 600.
-     */
-    private fun searchItunes(query: String): List<CoverCandidate> {
-        val encoded = URLEncoder.encode(query, "UTF-8")
-        val url = "https://itunes.apple.com/search?term=$encoded" +
-            "&limit=25&country=ES"
-        val results = JSONObject(httpGetText(url)).optJSONArray("results")
-            ?: return emptyList()
+    /** Segunda fuente de series: temporadas de iTunes (sobre todo US). */
+    private fun searchItunesTv(query: String): List<CoverCandidate> {
         val candidates = mutableListOf<CoverCandidate>()
-        for (i in 0 until results.length()) {
-            if (candidates.size >= 8) break
-            val item = results.getJSONObject(i)
-            if (item.optString("kind") != "feature-movie") continue
-            val artwork = item.optString("artworkUrl100")
-            if (artwork.isBlank()) continue
-            val urls = listOf(
-                artwork.replace("100x100bb", "600x600bb"),
-                artwork,
-            ).distinct()
-            candidates += CoverCandidate(
-                title = item.optString("trackName", query),
-                source = "Apple",
-                urls = urls,
-            )
+        for (country in listOf("US", "ES")) {
+            runCatching {
+                val encoded = URLEncoder.encode(query, "UTF-8")
+                val url = "https://itunes.apple.com/search?term=$encoded" +
+                    "&limit=50&country=$country"
+                val results = JSONObject(httpGetText(url))
+                    .optJSONArray("results") ?: return@runCatching
+                for (i in 0 until results.length()) {
+                    val item = results.getJSONObject(i)
+                    if (item.optString("kind") != "tv-episode") continue
+                    val artwork = item.optString("artworkUrl100")
+                    if (artwork.isBlank()) continue
+                    val collection = item.optString("collectionName")
+                    if (collection.isBlank()) continue
+                    // «Breaking Bad, Season 1» -> «Breaking Bad».
+                    val name = collection
+                        .replace(Regex("(?i),?\\s+(season|temporada)\\s+\\d+.*$"), "")
+                        .replace(Regex("(?i),?\\s+the complete series.*$"), "")
+                        .trim()
+                    if (similarity(query, name) < 30) continue
+                    candidates += CoverCandidate(
+                        title = name,
+                        source = "Apple",
+                        urls = listOf(
+                            artwork.replace("100x100bb", "600x600bb"),
+                            artwork,
+                        ).distinct(),
+                        year = item.optString("releaseDate")
+                            .take(4).toIntOrNull(),
+                    )
+                }
+            }
         }
         return candidates
     }
+
+    // ---------- películas y series: Wikidata + Wikipedia ----------
+
+    /**
+     * Resuelve el título (en español si hace falta) a la obra en
+     * Wikidata y trae el póster del resumen de su Wikipedia, primero
+     * la inglesa (póster de verdad) y luego la española (a veces solo
+     * el logo). Sin clave.
+     */
+    private fun searchWikipedia(
+        query: String,
+        type: MediaType,
+    ): List<CoverCandidate> {
+        val candidates = mutableListOf<CoverCandidate>()
+        for (entity in wikidataEntities(query, type)) {
+            for ((lang, pageTitle) in entity.pages) {
+                runCatching {
+                    val summary = wikipediaSummary(lang, pageTitle)
+                        ?: return@runCatching
+                    val urls = listOfNotNull(
+                        summary.second,
+                        summary.first,
+                    ).distinct()
+                    if (urls.isEmpty()) return@runCatching
+                    candidates += CoverCandidate(
+                        title = entity.label,
+                        source = "Wikipedia",
+                        urls = urls,
+                        year = entity.year,
+                    )
+                }
+                // Con el póster de una Wikipedia basta por obra.
+                if (candidates.any { it.title == entity.label }) break
+            }
+        }
+        return candidates
+    }
+
+    private data class WikiEntity(
+        val label: String,
+        val year: Int?,
+        /** (idioma, título de la página) en orden de preferencia. */
+        val pages: List<Pair<String, String>>,
+    )
+
+    private fun wikidataEntities(
+        query: String,
+        type: MediaType,
+    ): List<WikiEntity> {
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        val search = JSONObject(
+            httpGetText(
+                "https://www.wikidata.org/w/api.php?action=wbsearchentities" +
+                    "&search=$encoded&language=es&uselang=es&type=item" +
+                    "&limit=8&format=json",
+            ),
+        ).optJSONArray("search") ?: return emptyList()
+
+        // Solo obras del tipo buscado, según su descripción en español.
+        val wanted = when (type) {
+            MediaType.PELICULA -> listOf("película", "film", "cortometraje")
+            MediaType.SERIE -> listOf(
+                "serie", "miniserie", "telenovela", "programa de televisión",
+            )
+            MediaType.VIDEOJUEGO -> listOf("videojuego")
+        }
+        val ids = mutableListOf<String>()
+        val labels = mutableMapOf<String, String>()
+        val years = mutableMapOf<String, Int?>()
+        for (i in 0 until search.length()) {
+            val item = search.getJSONObject(i)
+            val description = item.optString("description").lowercase()
+            if (wanted.none { it in description }) continue
+            val id = item.optString("id")
+            if (id.isBlank()) continue
+            ids += id
+            labels[id] = item.optString("label", query)
+            years[id] = Regex("(19|20)\\d{2}")
+                .find(description)?.value?.toIntOrNull()
+            if (ids.size >= 4) break
+        }
+        if (ids.isEmpty()) return emptyList()
+
+        val entities = JSONObject(
+            httpGetText(
+                "https://www.wikidata.org/w/api.php?action=wbgetentities" +
+                    "&ids=${ids.joinToString("|")}" +
+                    "&props=sitelinks&format=json",
+            ),
+        ).optJSONObject("entities") ?: return emptyList()
+
+        return ids.mapNotNull { id ->
+            val sitelinks = entities.optJSONObject(id)
+                ?.optJSONObject("sitelinks") ?: return@mapNotNull null
+            val pages = listOf("enwiki" to "en", "eswiki" to "es")
+                .mapNotNull { (site, lang) ->
+                    sitelinks.optJSONObject(site)?.optString("title")
+                        ?.takeIf { it.isNotBlank() }?.let { lang to it }
+                }
+            if (pages.isEmpty()) null
+            else WikiEntity(labels[id] ?: query, years[id], pages)
+        }
+    }
+
+    /** (miniatura, original) del resumen REST de una página, o null. */
+    private fun wikipediaSummary(
+        lang: String,
+        pageTitle: String,
+    ): Pair<String?, String?>? {
+        val encoded = URLEncoder.encode(pageTitle.replace(" ", "_"), "UTF-8")
+            .replace("+", "%20")
+        val summary = JSONObject(
+            httpGetText(
+                "https://$lang.wikipedia.org/api/rest_v1/page/summary/$encoded",
+            ),
+        )
+        val thumb = summary.optJSONObject("thumbnail")
+        val original = summary.optJSONObject("originalimage")
+        val thumbUrl = thumb?.optString("source")?.takeIf { it.isNotBlank() }
+        val originalUrl = original?.optString("source")
+            ?.takeIf { it.isNotBlank() }
+        if (thumbUrl == null && originalUrl == null) return null
+        return thumbUrl to originalUrl
+    }
+
+    // ---------- videojuegos: Steam y GOG (sin cambios) ----------
 
     private fun searchSteam(query: String): List<CoverCandidate> {
         val encoded = URLEncoder.encode(query, "UTF-8")
