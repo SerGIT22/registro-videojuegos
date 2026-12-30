@@ -12,6 +12,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.animation.animateColorAsState
@@ -49,6 +50,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.ViewHeadline
@@ -76,6 +80,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -141,6 +148,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneOffset
+import java.time.format.TextStyle
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -328,7 +342,7 @@ enum class SortOrder(val label: String) {
 }
 
 /** Pestañas de la barra inferior. */
-enum class MainTab { SEARCH, LIST, LABELS }
+enum class MainTab { SEARCH, LIST, LABELS, CALENDAR }
 
 /** Visualizaciones de la pestaña Etiquetas. */
 enum class LabelsView(val label: String) {
@@ -496,6 +510,9 @@ fun RegistroApp() {
                 game.review.lowercase().contains(q) ||
                 game.status.label.lowercase().contains(q) ||
                 game.service.lowercase().contains(q) ||
+                (parseFinishedDate(game.finishedDate)?.let {
+                    formatFinishedDateLong(it).lowercase().contains(q)
+                } == true) ||
                 game.tags.any { it.lowercase().contains(q) }) &&
                 (filters.platform.isEmpty() || game.platform == filters.platform) &&
                 (filters.genre.isEmpty() || game.genre == filters.genre) &&
@@ -696,8 +713,10 @@ fun StatusTag(game: Game, modifier: Modifier = Modifier) {
         modifier = modifier,
         shape = RoundedCornerShape(999.dp),
         color = background,
-        // Borde para que el blanco de «Sin empezar» se vea sobre fondo claro.
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        // Borde en el color del texto: la etiqueta se recorta sobre
+        // cualquier fondo, también el blanco de «Sin empezar» y el
+        // amarillo de «Lo tengo» sobre una cabecera amarilla.
+        border = BorderStroke(1.dp, foreground.copy(alpha = 0.65f)),
     ) {
         Text(
             text,
@@ -798,6 +817,15 @@ fun HomeScreen(
                             if (tab != MainTab.LABELS) hapticTick()
                             onTabChange(MainTab.LABELS)
                         }
+                        FloatingNavItem(
+                            selected = tab == MainTab.CALENDAR,
+                            icon = Icons.Filled.CalendarMonth,
+                            label = "Calendario",
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            if (tab != MainTab.CALENDAR) hapticTick()
+                            onTabChange(MainTab.CALENDAR)
+                        }
                     }
                 }
             }
@@ -838,7 +866,7 @@ fun HomeScreen(
                                     formatScore(averageScore)
                             else -> "${allGames.size} juegos"
                         },
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 14.sp,
                     )
                 }
@@ -847,7 +875,7 @@ fun HomeScreen(
                         Icon(
                             Icons.Filled.MoreVert,
                             contentDescription = "Más opciones",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                     DropdownMenu(
@@ -889,7 +917,7 @@ fun HomeScreen(
                             text = {
                                 Text(
                                     "Versión ${Updater.currentVersion}",
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
                             },
                             onClick = { menuExpanded = false },
@@ -924,7 +952,12 @@ fun HomeScreen(
                     )
                 }
 
-                else -> LabelsTab(
+                tab == MainTab.LABELS -> LabelsTab(
+                    games = allGames,
+                    onOpenGame = onOpenGame,
+                )
+
+                else -> CalendarTab(
                     games = allGames,
                     onOpenGame = onOpenGame,
                 )
@@ -961,7 +994,8 @@ fun FloatingNavItem(
         targetValue = if (selected) {
             MaterialTheme.colorScheme.onSecondaryContainer
         } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
+            // onSurface pleno: el variante se lavaba sobre la píldora.
+            MaterialTheme.colorScheme.onSurface
         },
         label = "navIconColor",
     )
@@ -1002,7 +1036,7 @@ fun EmptyMessage(text: String) {
             .padding(32.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -1061,10 +1095,17 @@ fun SearchTab(
                 shape = RoundedCornerShape(999.dp),
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.secondaryContainer
-                        .copy(alpha = 0.55f),
+                    // Sin alpha: al mezclarlo con el fondo, el texto
+                    // onSecondaryContainer perdía contraste.
+                    unfocusedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                     focusedTextColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     unfocusedTextColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    focusedPlaceholderColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    focusedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    unfocusedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    focusedTrailingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    unfocusedTrailingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
                     disabledIndicatorColor = Color.Transparent,
@@ -1108,7 +1149,7 @@ fun SearchTab(
                     } else {
                         "${results.size} de $totalCount juegos"
                     },
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 13.sp,
                 )
             }
@@ -1229,6 +1270,8 @@ fun LabelsTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
                     },
                     label = { Text("Plataforma") },
                     colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        labelColor = MaterialTheme.colorScheme.onSurface,
                         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                         selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     ),
@@ -1242,6 +1285,8 @@ fun LabelsTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
                     },
                     label = { Text("Género") },
                     colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        labelColor = MaterialTheme.colorScheme.onSurface,
                         selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         selectedLabelColor = MaterialTheme.colorScheme.onTertiaryContainer,
                     ),
@@ -1253,6 +1298,7 @@ fun LabelsTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
             Surface(
                 shape = RoundedCornerShape(999.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = MaterialTheme.colorScheme.onSurface,
             ) {
                 Row(
                     modifier = Modifier.padding(3.dp),
@@ -1272,7 +1318,9 @@ fun LabelsTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
                             targetValue = if (selected) {
                                 MaterialTheme.colorScheme.onPrimaryContainer
                             } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
+                                // onSurface pleno: el variante apenas se
+                                // apreciaba sobre la píldora de vistas.
+                                MaterialTheme.colorScheme.onSurface
                             },
                             label = "viewIconColor",
                         )
@@ -1427,6 +1475,302 @@ fun LabelsTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
 }
 
 /** Cabecera de grupo en Etiquetas: nombre y número de juegos. */
+/**
+ * Cuarta sección: calendario mensual de juegos terminados.
+ * Solo cuentan los juegos con fecha de finalización puesta, sea cual
+ * sea su estado. Semana de lunes a domingo, hoy destacado, días con
+ * juegos marcados con puntos del color de su estado y, debajo, los
+ * juegos del día tocado. Al final, los terminados/platinados sin
+ * fecha, para poder entrar y ponérsela.
+ */
+@Composable
+fun CalendarTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
+    val hapticTick = rememberHapticTick()
+    val today = remember { LocalDate.now() }
+    var visibleMonth by remember { mutableStateOf(YearMonth.from(today)) }
+    var selectedDate by remember { mutableStateOf(today) }
+
+    val gamesByDate = remember(games) {
+        games.mapNotNull { game ->
+            parseFinishedDate(game.finishedDate)?.let { it to game }
+        }.groupBy({ it.first }, { it.second })
+            .mapValues { (_, dayGames) ->
+                dayGames.sortedWith(
+                    compareByDescending<Game> { it.score }
+                        .thenBy { it.title.lowercase() },
+                )
+            }
+    }
+    val monthGames = gamesByDate.entries
+        .filter { YearMonth.from(it.key) == visibleMonth }
+        .sumOf { it.value.size }
+    val withoutDate = remember(games) {
+        games.filter {
+            parseFinishedDate(it.finishedDate) == null &&
+                (it.status == GameStatus.TERMINADO ||
+                    it.status == GameStatus.PLATINADO)
+        }.sortedByDescending { it.createdAt }
+    }
+
+    fun changeMonth(newMonth: YearMonth) {
+        if (newMonth == visibleMonth) return
+        hapticTick()
+        visibleMonth = newMonth
+        selectedDate = when {
+            newMonth == YearMonth.from(today) -> today
+            else -> gamesByDate.keys
+                .filter { YearMonth.from(it) == newMonth }
+                .minOrNull() ?: newMonth.atDay(1)
+        }
+    }
+
+    val monthTitle = visibleMonth.month
+        .getDisplayName(TextStyle.FULL, Locale("es", "ES"))
+        .replaceFirstChar { it.uppercase() } + " " + visibleMonth.year
+    val firstDay = visibleMonth.atDay(1)
+    // Semana empezando en lunes: huecos antes del día 1.
+    val leadingBlanks = firstDay.dayOfWeek.value - DayOfWeek.MONDAY.value
+    val cells: List<LocalDate?> =
+        List(leadingBlanks) { null } +
+            (1..visibleMonth.lengthOfMonth()).map { visibleMonth.atDay(it) }
+    val selectedGames = gamesByDate[selectedDate].orEmpty()
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 16.dp, end = 16.dp, top = 12.dp, bottom = 100.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item(key = "cabecera") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { changeMonth(visibleMonth.minusMonths(1)) }) {
+                    Icon(
+                        Icons.Filled.ChevronLeft,
+                        contentDescription = "Mes anterior",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        monthTitle,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        when (monthGames) {
+                            0 -> "Ningún juego terminado este mes"
+                            1 -> "1 juego terminado este mes"
+                            else -> "$monthGames juegos terminados este mes"
+                        },
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                if (visibleMonth != YearMonth.from(today)) {
+                    FilledTonalButton(
+                        onClick = { changeMonth(YearMonth.from(today)) },
+                        shape = RoundedCornerShape(999.dp),
+                    ) { Text("Hoy") }
+                }
+                IconButton(onClick = { changeMonth(visibleMonth.plusMonths(1)) }) {
+                    Icon(
+                        Icons.Filled.ChevronRight,
+                        contentDescription = "Mes siguiente",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+
+        item(key = "calendario") {
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ) {
+                Column(modifier = Modifier.padding(10.dp)) {
+                    Row {
+                        listOf("L", "M", "X", "J", "V", "S", "D").forEach { day ->
+                            Text(
+                                day,
+                                modifier = Modifier.weight(1f),
+                                textAlign = TextAlign.Center,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    cells.chunked(7).forEach { week ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(bottom = 4.dp),
+                        ) {
+                            week.forEach { date ->
+                                if (date == null) {
+                                    Spacer(Modifier.weight(1f))
+                                } else {
+                                    CalendarDayCell(
+                                        date = date,
+                                        dayGames = gamesByDate[date].orEmpty(),
+                                        isToday = date == today,
+                                        isSelected = date == selectedDate,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = {
+                                            if (date != selectedDate) hapticTick()
+                                            selectedDate = date
+                                        },
+                                    )
+                                }
+                            }
+                            // Última semana incompleta: huecos al final.
+                            repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+            }
+        }
+
+        item(key = "dia-elegido") {
+            Text(
+                formatFinishedDateLong(selectedDate)
+                    .replaceFirstChar { it.uppercase() },
+                fontSize = 17.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        if (selectedGames.isEmpty()) {
+            item(key = "dia-vacio") {
+                Text(
+                    "Sin juegos terminados este día.",
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        } else {
+            lazyItems(selectedGames, key = { "dia-${it.id}" }) { game ->
+                GameRow(game = game, dense = false) { onOpenGame(game) }
+            }
+        }
+
+        if (withoutDate.isNotEmpty()) {
+            item(key = "sin-fecha-titulo") {
+                Column(modifier = Modifier.padding(top = 10.dp)) {
+                    Text(
+                        "Sin fecha",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        "Terminados o platinados sin fecha puesta. " +
+                            "Toca uno y edítalo para ponérsela.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+            lazyItems(withoutDate, key = { "sin-fecha-${it.id}" }) { game ->
+                GameRow(game = game, dense = false) { onOpenGame(game) }
+            }
+        }
+    }
+}
+
+/** Una casilla del calendario: número, puntos de estado y hoy marcado. */
+@Composable
+fun CalendarDayCell(
+    date: LocalDate,
+    dayGames: List<Game>,
+    isToday: Boolean,
+    isSelected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val container = when {
+        isSelected -> scheme.primaryContainer
+        dayGames.isNotEmpty() -> scheme.tertiaryContainer
+        else -> scheme.surfaceContainerHighest
+    }
+    val onContainer = when {
+        isSelected -> scheme.onPrimaryContainer
+        dayGames.isNotEmpty() -> scheme.onTertiaryContainer
+        else -> scheme.onSurface
+    }
+    Surface(
+        onClick = onClick,
+        modifier = modifier
+            .aspectRatio(0.82f)
+            .semantics {
+                role = Role.Button
+                selected = isSelected
+                stateDescription = when {
+                    dayGames.isEmpty() -> "Sin juegos"
+                    dayGames.size == 1 -> "1 juego terminado"
+                    else -> "${dayGames.size} juegos terminados"
+                }
+            },
+        shape = RoundedCornerShape(16.dp),
+        color = container,
+        contentColor = onContainer,
+        border = when {
+            isSelected -> BorderStroke(2.dp, scheme.primary)
+            isToday -> BorderStroke(2.dp, scheme.secondary)
+            else -> null
+        },
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                date.dayOfMonth.toString(),
+                fontSize = 15.sp,
+                fontWeight = if (isToday || isSelected) {
+                    FontWeight.ExtraBold
+                } else {
+                    FontWeight.Medium
+                },
+                color = onContainer,
+            )
+            Spacer(Modifier.height(3.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                dayGames.take(3).forEach { game ->
+                    val (dotColor, _) = statusColors(game.status)
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(dotColor)
+                            .border(
+                                1.dp,
+                                onContainer.copy(alpha = 0.65f),
+                                CircleShape,
+                            ),
+                    )
+                }
+                if (dayGames.size > 3) {
+                    Text(
+                        "+${dayGames.size - 3}",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = onContainer,
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun GroupHeader(name: String, count: Int, accent: AccentColors) {
     Row(
@@ -1444,6 +1788,7 @@ fun GroupHeader(name: String, count: Int, accent: AccentColors) {
             shape = RoundedCornerShape(999.dp),
             color = accent.container,
             contentColor = accent.onContainer,
+            border = BorderStroke(1.dp, accent.onContainer.copy(alpha = 0.55f)),
         ) {
             Text(
                 if (count == 1) "1 juego" else "$count juegos",
@@ -1497,7 +1842,7 @@ fun GameRow(game: Game, dense: Boolean, onClick: () -> Unit) {
                         listOf(game.platform, game.genre)
                             .filter { it.isNotEmpty() }
                             .joinToString(" · "),
-                        color = accent.onContainer.copy(alpha = 0.75f),
+                        color = accent.onContainer,
                         fontSize = 13.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1507,7 +1852,7 @@ fun GameRow(game: Game, dense: Boolean, onClick: () -> Unit) {
                 } else {
                     Text(
                         game.platform,
-                        color = accent.onContainer.copy(alpha = 0.75f),
+                        color = accent.onContainer,
                         fontSize = 12.sp,
                         maxLines = 1,
                     )
@@ -1519,7 +1864,9 @@ fun GameRow(game: Game, dense: Boolean, onClick: () -> Unit) {
                     Icon(
                         Icons.Filled.Star,
                         contentDescription = null,
-                        tint = accent.strong,
+                        // Color de texto del contenedor: el tono strong
+                        // (claro en oscuro) se lavaba sobre la fila.
+                        tint = accent.onContainer,
                         modifier = Modifier.size(if (dense) 14.dp else 16.dp),
                     )
                     Spacer(Modifier.width(3.dp))
@@ -1539,7 +1886,13 @@ fun GameRow(game: Game, dense: Boolean, onClick: () -> Unit) {
                                 .size(9.dp)
                                 .clip(CircleShape)
                                 .background(dotColor)
-                                .background(Color.Transparent),
+                                // Borde para que el punto blanco o
+                                // amarillo se recorte sobre la fila.
+                                .border(
+                                    1.dp,
+                                    accent.onContainer.copy(alpha = 0.65f),
+                                    CircleShape,
+                                ),
                         )
                         Spacer(Modifier.width(5.dp))
                         Text(
@@ -1633,7 +1986,7 @@ fun GameCard(game: Game, compact: Boolean = false, onClick: () -> Unit) {
         if (!compact) {
             Text(
                 game.platform,
-                color = accent.onContainer.copy(alpha = 0.75f),
+                color = accent.onContainer,
                 fontSize = 12.sp,
             )
         }
@@ -1674,7 +2027,7 @@ fun CoverImage(game: Game, modifier: Modifier = Modifier) {
                 )
                 Text(
                     game.title,
-                    color = accent.onStrong.copy(alpha = 0.85f),
+                    color = accent.onStrong,
                     fontSize = 11.sp,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
@@ -1710,14 +2063,14 @@ fun DetailScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = MaterialTheme.colorScheme.onSurface)
             }
             Spacer(Modifier.weight(1f))
             IconButton(onClick = onEdit) {
-                Icon(Icons.Filled.Edit, contentDescription = "Editar")
+                Icon(Icons.Filled.Edit, contentDescription = "Editar", tint = MaterialTheme.colorScheme.onSurface)
             }
             IconButton(onClick = { confirmDelete = true }) {
-                Icon(Icons.Filled.Delete, contentDescription = "Borrar")
+                Icon(Icons.Filled.Delete, contentDescription = "Borrar", tint = MaterialTheme.colorScheme.onSurface)
             }
         }
 
@@ -1775,7 +2128,10 @@ fun DetailScreen(
                             Icon(
                                 Icons.Filled.Star,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.tertiary,
+                                // Color de texto de la cabecera: el
+                                // tertiary claro se perdía sobre el
+                                // contenedor saturado.
+                                tint = accent.onContainer,
                                 modifier = Modifier.size(22.dp),
                             )
                             Spacer(Modifier.width(5.dp))
@@ -1786,7 +2142,7 @@ fun DetailScreen(
                             )
                             Text(
                                 " / 10",
-                                color = accent.onContainer.copy(alpha = 0.7f),
+                                color = accent.onContainer,
                                 fontSize = 15.sp,
                             )
                         }
@@ -1796,9 +2152,9 @@ fun DetailScreen(
                                 Icons.Filled.ThumbUp,
                                 contentDescription = null,
                                 tint = if (game.recommend) {
-                                    accent.strong
+                                    accent.onContainer
                                 } else {
-                                    accent.onContainer.copy(alpha = 0.4f)
+                                    accent.onContainer.copy(alpha = 0.65f)
                                 },
                                 modifier = Modifier.size(17.dp),
                             )
@@ -1810,12 +2166,33 @@ fun DetailScreen(
                                     "No lo recomiendas"
                                 },
                                 fontSize = 14.sp,
-                                color = if (game.recommend) {
-                                    accent.onContainer
-                                } else {
-                                    accent.onContainer.copy(alpha = 0.7f)
-                                },
+                                color = accent.onContainer,
                             )
+                        }
+                        parseFinishedDate(game.finishedDate)?.let { finished ->
+                            Spacer(Modifier.height(6.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Filled.CalendarMonth,
+                                    contentDescription = null,
+                                    tint = accent.onContainer,
+                                    modifier = Modifier.size(17.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    if (game.status == GameStatus.TERMINADO ||
+                                        game.status == GameStatus.PLATINADO
+                                    ) {
+                                        "Terminado el " +
+                                            formatFinishedDateLong(finished)
+                                    } else {
+                                        "Fecha: " +
+                                            formatFinishedDateLong(finished)
+                                    },
+                                    fontSize = 14.sp,
+                                    color = accent.onContainer,
+                                )
+                            }
                         }
                     }
                 }
@@ -1836,7 +2213,9 @@ fun DetailScreen(
                             "Reseña",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = reviewAccent.strong,
+                            // Color de texto de su tarjeta: el tono
+                            // strong claro apenas se apreciaba.
+                            color = reviewAccent.onContainer,
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
@@ -1896,8 +2275,12 @@ fun InfoChip(text: String, accentIndex: Int = 2) {
     val accent = accentColors(accentIndex)
     Surface(
         shape = RoundedCornerShape(999.dp),
-        color = accent.strong,
-        contentColor = accent.onStrong,
+        // Contenedor con su on-container (antes strong/onStrong, que
+        // salía pálido sobre la cabecera) y borde en el color del
+        // texto para recortar el chip sobre fondos del mismo tono.
+        color = accent.container,
+        contentColor = accent.onContainer,
+        border = BorderStroke(1.dp, accent.onContainer.copy(alpha = 0.55f)),
     ) {
         Text(
             text,
@@ -1931,8 +2314,13 @@ fun ChoiceChips(
                 },
                 label = { Text(option) },
                 colors = FilterChipDefaults.filterChipColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    labelColor = MaterialTheme.colorScheme.onSurface,
+                    iconColor = MaterialTheme.colorScheme.onSurface,
                     selectedContainerColor = chipAccent.container,
                     selectedLabelColor = chipAccent.onContainer,
+                    selectedLeadingIconColor = chipAccent.onContainer,
+                    selectedTrailingIconColor = chipAccent.onContainer,
                 ),
                 shape = RoundedCornerShape(999.dp),
             )
@@ -2122,7 +2510,7 @@ fun FilterSectionTitle(text: String) {
     Spacer(Modifier.height(10.dp))
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun EditorScreen(
     initial: Game?,
@@ -2144,6 +2532,11 @@ fun EditorScreen(
         mutableStateOf(initial?.status ?: GameStatus.SIN_EMPEZAR)
     }
     var service by remember { mutableStateOf(initial?.service ?: "") }
+    // Fecha de finalización: la pone Sergio, nunca se rellena sola.
+    var finishedDate by remember {
+        mutableStateOf(parseFinishedDate(initial?.finishedDate))
+    }
+    var showDatePicker by remember { mutableStateOf(false) }
     var coverFileName by remember { mutableStateOf(initial?.coverFile) }
     var titleError by remember { mutableStateOf(false) }
 
@@ -2245,7 +2638,7 @@ fun EditorScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = { cancel() }) {
-                Icon(Icons.Filled.Close, contentDescription = "Cancelar")
+                Icon(Icons.Filled.Close, contentDescription = "Cancelar", tint = MaterialTheme.colorScheme.onSurface)
             }
             Text(
                 if (initial == null) "Añadir juego" else "Editar juego",
@@ -2311,7 +2704,7 @@ fun EditorScreen(
                         coverFileName = null
                     },
                     modifier = Modifier.align(Alignment.CenterHorizontally),
-                ) { Text("Quitar carátula", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                ) { Text("Quitar carátula", color = MaterialTheme.colorScheme.onSurface) }
             }
 
             Spacer(Modifier.height(8.dp))
@@ -2381,6 +2774,36 @@ fun EditorScreen(
                 )
             }
 
+            FilterSectionTitle("Fecha en que lo terminé")
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilledTonalButton(
+                    onClick = { showDatePicker = true },
+                    shape = RoundedCornerShape(999.dp),
+                ) {
+                    Icon(
+                        Icons.Filled.CalendarMonth,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        finishedDate?.let { formatFinishedDateLong(it) }
+                            ?: "Sin fecha",
+                    )
+                }
+                if (finishedDate != null) {
+                    TextButton(onClick = { finishedDate = null }) {
+                        Text(
+                            "Quitar fecha",
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+
             FilterSectionTitle("Género")
             ChoiceChips(
                 options = listOf("Sin género") + GENRES,
@@ -2415,7 +2838,7 @@ fun EditorScreen(
                     onClick = { score = roundToTenth(score - 0.1) },
                     enabled = score > 0.0,
                 ) {
-                    Icon(Icons.Filled.Remove, contentDescription = "Bajar una décima")
+                    Icon(Icons.Filled.Remove, contentDescription = "Bajar una décima", tint = MaterialTheme.colorScheme.onSurface)
                 }
                 Text(
                     formatScore(score),
@@ -2428,7 +2851,7 @@ fun EditorScreen(
                     onClick = { score = roundToTenth(score + 0.1) },
                     enabled = score < 10.0,
                 ) {
-                    Icon(Icons.Filled.Add, contentDescription = "Subir una décima")
+                    Icon(Icons.Filled.Add, contentDescription = "Subir una décima", tint = MaterialTheme.colorScheme.onSurface)
                 }
                 Spacer(Modifier.width(4.dp))
                 Slider(
@@ -2476,6 +2899,7 @@ fun EditorScreen(
                             } else {
                                 ""
                             },
+                            finishedDate = finishedDate?.toString(),
                             coverFile = coverFileName,
                             createdAt = initial?.createdAt
                                 ?: System.currentTimeMillis(),
@@ -2495,6 +2919,38 @@ fun EditorScreen(
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
             )
+        }
+    }
+
+    if (showDatePicker) {
+        // Sin fecha previa parte de hoy; con fecha, de la que ya tiene.
+        val initialMillis = (finishedDate ?: LocalDate.now())
+            .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = initialMillis,
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            finishedDate = Instant.ofEpochMilli(millis)
+                                .atZone(ZoneOffset.UTC).toLocalDate()
+                            hapticTick()
+                        }
+                        showDatePicker = false
+                    },
+                    enabled = datePickerState.selectedDateMillis != null,
+                ) { Text("Poner esta fecha") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Cancelar")
+                }
+            },
+        ) {
+            DatePicker(state = datePickerState, showModeToggle = false)
         }
     }
 
@@ -2540,7 +2996,7 @@ fun EditorScreen(
                                 Text(
                                     candidate.source,
                                     fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
                         }
@@ -2584,7 +3040,9 @@ fun CandidateThumb(candidate: CoverCandidate) {
         ) {
             CircularProgressIndicator(
                 modifier = Modifier.size(20.dp),
-                color = Color.Black,
+                // primary sobre surfaceContainerHighest: el negro
+                // fijo no se veía en modo oscuro.
+                color = MaterialTheme.colorScheme.primary,
                 strokeWidth = 2.dp,
             )
         }
