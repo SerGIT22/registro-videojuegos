@@ -508,7 +508,7 @@ fun RegistroApp() {
                 game.platform.lowercase().contains(q) ||
                 game.genre.lowercase().contains(q) ||
                 game.review.lowercase().contains(q) ||
-                game.status.label.lowercase().contains(q) ||
+                game.statuses.any { it.label.lowercase().contains(q) } ||
                 game.service.lowercase().contains(q) ||
                 (parseFinishedDate(game.finishedDate)?.let {
                     formatFinishedDateLong(it).lowercase().contains(q)
@@ -517,7 +517,8 @@ fun RegistroApp() {
                 (filters.platform.isEmpty() || game.platform == filters.platform) &&
                 (filters.genre.isEmpty() || game.genre == filters.genre) &&
                 (filters.tag.isEmpty() || filters.tag in game.tags) &&
-                (filters.status.isEmpty() || game.status.key == filters.status) &&
+                (filters.status.isEmpty() ||
+                    game.statuses.any { it.key == filters.status }) &&
                 (filters.recommend == 0 ||
                     (filters.recommend == 1 && game.recommend) ||
                     (filters.recommend == 2 && !game.recommend)) &&
@@ -700,34 +701,48 @@ fun statusColors(status: GameStatus): Pair<Color, Color> = when (status) {
     GameStatus.A_MEDIAS -> Color(0xFFC62828) to Color.White
 }
 
-/** Etiqueta de color del estado; en suscripción suma el servicio si lo hay. */
+/** Una etiqueta de color por estado; en suscripción suma el servicio. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun StatusTag(game: Game, modifier: Modifier = Modifier) {
-    val (background, foreground) = statusColors(game.status)
-    val text = if (game.status == GameStatus.SUSCRIPCION && game.service.isNotBlank()) {
-        "${game.status.label} · ${game.service}"
-    } else {
-        game.status.label
-    }
-    Surface(
+fun StatusTags(game: Game, modifier: Modifier = Modifier) {
+    FlowRow(
         modifier = modifier,
-        shape = RoundedCornerShape(999.dp),
-        color = background,
-        // Borde en el color del texto: la etiqueta se recorta sobre
-        // cualquier fondo, también el blanco de «Sin empezar» y el
-        // amarillo de «Lo tengo» sobre una cabecera amarilla.
-        border = BorderStroke(1.dp, foreground.copy(alpha = 0.65f)),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Text(
-            text,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-            color = foreground,
-            fontSize = 11.sp,
-            lineHeight = 13.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        game.statuses.forEach { status ->
+            val (background, foreground) = statusColors(status)
+            val text = if (status == GameStatus.SUSCRIPCION &&
+                game.service.isNotBlank()
+            ) {
+                "${status.label} · ${game.service}"
+            } else {
+                status.label
+            }
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = background,
+                // Borde en el color del texto: la etiqueta se recorta
+                // sobre cualquier fondo, también el blanco de «Sin
+                // empezar» y el amarillo de «Lo tengo» sobre una
+                // cabecera amarilla.
+                border = BorderStroke(1.dp, foreground.copy(alpha = 0.65f)),
+            ) {
+                Text(
+                    text,
+                    modifier = Modifier.padding(
+                        horizontal = 8.dp,
+                        vertical = 3.dp,
+                    ),
+                    color = foreground,
+                    fontSize = 11.sp,
+                    lineHeight = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 
@@ -1507,8 +1522,8 @@ fun CalendarTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
     val withoutDate = remember(games) {
         games.filter {
             parseFinishedDate(it.finishedDate) == null &&
-                (it.status == GameStatus.TERMINADO ||
-                    it.status == GameStatus.PLATINADO)
+                (it.hasStatus(GameStatus.TERMINADO) ||
+                    it.hasStatus(GameStatus.PLATINADO))
         }.sortedByDescending { it.createdAt }
     }
 
@@ -1744,8 +1759,9 @@ fun CalendarDayCell(
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                dayGames.take(3).forEach { game ->
-                    val (dotColor, _) = statusColors(game.status)
+                val dayStatuses = dayGames.flatMap { it.statuses }.distinct()
+                dayStatuses.take(3).forEach { status ->
+                    val (dotColor, _) = statusColors(status)
                     Box(
                         modifier = Modifier
                             .size(8.dp)
@@ -1758,9 +1774,9 @@ fun CalendarDayCell(
                             ),
                     )
                 }
-                if (dayGames.size > 3) {
+                if (dayStatuses.size > 3) {
                     Text(
-                        "+${dayGames.size - 3}",
+                        "+${dayStatuses.size - 3}",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         color = onContainer,
@@ -1848,7 +1864,7 @@ fun GameRow(game: Game, dense: Boolean, onClick: () -> Unit) {
                         overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.height(6.dp))
-                    StatusTag(game)
+                    StatusTags(game)
                 } else {
                     Text(
                         game.platform,
@@ -1878,28 +1894,33 @@ fun GameRow(game: Game, dense: Boolean, onClick: () -> Unit) {
                 }
                 if (dense) {
                     Spacer(Modifier.height(4.dp))
-                    // Punto con el color del estado y su nombre en corto.
+                    // Un punto con el color de cada estado y sus
+                    // nombres en corto, unidos con «·».
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        val (dotColor, _) = statusColors(game.status)
-                        Box(
-                            modifier = Modifier
-                                .size(9.dp)
-                                .clip(CircleShape)
-                                .background(dotColor)
-                                // Borde para que el punto blanco o
-                                // amarillo se recorte sobre la fila.
-                                .border(
-                                    1.dp,
-                                    accent.onContainer.copy(alpha = 0.65f),
-                                    CircleShape,
-                                ),
-                        )
-                        Spacer(Modifier.width(5.dp))
+                        game.statuses.forEach { status ->
+                            val (dotColor, _) = statusColors(status)
+                            Box(
+                                modifier = Modifier
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .background(dotColor)
+                                    // Borde para que el punto blanco o
+                                    // amarillo se recorte sobre la fila.
+                                    .border(
+                                        1.dp,
+                                        accent.onContainer.copy(alpha = 0.65f),
+                                        CircleShape,
+                                    ),
+                            )
+                            Spacer(Modifier.width(3.dp))
+                        }
+                        Spacer(Modifier.width(2.dp))
                         Text(
-                            game.status.label,
+                            game.statuses.joinToString(" · ") { it.label },
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -1991,7 +2012,7 @@ fun GameCard(game: Game, compact: Boolean = false, onClick: () -> Unit) {
             )
         }
         Spacer(Modifier.height(5.dp))
-        StatusTag(game)
+        StatusTags(game)
     }
     }
 }
@@ -2109,7 +2130,7 @@ fun DetailScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Spacer(Modifier.height(8.dp))
-                        StatusTag(game)
+                        StatusTags(game)
                         Spacer(Modifier.height(10.dp))
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -2180,8 +2201,8 @@ fun DetailScreen(
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    if (game.status == GameStatus.TERMINADO ||
-                                        game.status == GameStatus.PLATINADO
+                                    if (game.hasStatus(GameStatus.TERMINADO) ||
+                                        game.hasStatus(GameStatus.PLATINADO)
                                     ) {
                                         "Terminado el " +
                                             formatFinishedDateLong(finished)
@@ -2382,7 +2403,7 @@ fun FiltersSheet(
                 },
             )
 
-            FilterSectionTitle("Estado")
+            FilterSectionTitle("Estados (puedes poner varios)")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -2528,8 +2549,14 @@ fun EditorScreen(
     var review by remember { mutableStateOf(initial?.review ?: "") }
     var score by remember { mutableStateOf(initial?.score ?: 8.0) }
     var recommend by remember { mutableStateOf(initial?.recommend ?: true) }
-    var status by remember {
-        mutableStateOf(initial?.status ?: GameStatus.SIN_EMPEZAR)
+    // Varios estados a la vez; un juego nuevo empieza «Sin empezar» y
+    // nunca se puede dejar sin ninguno.
+    var statuses by remember {
+        mutableStateOf(
+            normalizeStatuses(
+                initial?.statuses ?: listOf(GameStatus.SIN_EMPEZAR),
+            ).toSet(),
+        )
     }
     var service by remember { mutableStateOf(initial?.service ?: "") }
     // Fecha de finalización: la pone Sergio, nunca se rellena sola.
@@ -2731,7 +2758,7 @@ fun EditorScreen(
                 onSelect = { platform = it },
             )
 
-            FilterSectionTitle("Estado")
+            FilterSectionTitle("Estados (puedes poner varios)")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -2739,10 +2766,19 @@ fun EditorScreen(
                 GameStatus.entries.forEach { option ->
                     val (background, foreground) = statusColors(option)
                     FilterChip(
-                        selected = status == option,
+                        selected = option in statuses,
                         onClick = {
-                            if (status != option) hapticTick()
-                            status = option
+                            // Toque para poner/quitar, sin dejar el
+                            // juego sin ningún estado.
+                            if (option in statuses) {
+                                if (statuses.size > 1) {
+                                    hapticTick()
+                                    statuses = statuses - option
+                                }
+                            } else {
+                                hapticTick()
+                                statuses = statuses + option
+                            }
                         },
                         label = { Text(option.label) },
                         colors = FilterChipDefaults.filterChipColors(
@@ -2753,7 +2789,7 @@ fun EditorScreen(
                         ),
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true,
-                            selected = status == option,
+                            selected = option in statuses,
                             borderColor = MaterialTheme.colorScheme.outline,
                             selectedBorderColor = MaterialTheme.colorScheme.onSurface,
                             selectedBorderWidth = 2.dp,
@@ -2762,7 +2798,7 @@ fun EditorScreen(
                     )
                 }
             }
-            if (status == GameStatus.SUSCRIPCION) {
+            if (GameStatus.SUSCRIPCION in statuses) {
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = service,
@@ -2893,8 +2929,8 @@ fun EditorScreen(
                             review = review.trim(),
                             score = roundToTenth(score),
                             recommend = recommend,
-                            status = status,
-                            service = if (status == GameStatus.SUSCRIPCION) {
+                            statuses = normalizeStatuses(statuses),
+                            service = if (GameStatus.SUSCRIPCION in statuses) {
                                 service.trim()
                             } else {
                                 ""
