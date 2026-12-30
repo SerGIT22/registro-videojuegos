@@ -18,12 +18,7 @@ las etiquetas de estado conservan siempre sus colores. Menú inferior
 flotante de cuatro pestañas solo con iconos, que se animan al cambiar de
 sección, con vibración háptica sutil al cambiar y al seleccionar: **Buscar**
 (búsqueda completa con filtros por plataforma, género, etiqueta,
-estado, tipo, recomendación y nota mínima), **Galería** (mosaico
-minimalista con las carátulas de lo jugado y visto; pantalla limpia
-con los filtros Todo/Terminados y vistas/Este año/Juegos/Películas y
-series en una sola fila con desplazamiento, el título se edita
-tocándolo en la propia foto y exportar/compartir son dos iconos; se
-exporta como foto PNG a la galería del móvil o se comparte),
+estado, tipo, recomendación y nota mínima), **Recomendaciones** (joyas ocultas: videojuegos poco conocidos pero muy bien valorados de Steam —≥95 % de reseñas positivas con 300–20.000 reseñas— y GOG —≥4,5 con 80–4.000 reseñas—, sin claves; se renuevan cada semana o a mano, con caché sin conexión; el corazón guarda el juego en el registro con la etiqueta «Favorito» para buscarlo luego; la foto minimalista de todo el ocio se exporta desde el menú ⋮ → Exportar galería),
 **Biblioteca** (icono de libros; agrupados por plataforma, género o
 tipo, o listado plano de todo por orden alfabético con cabeceras de
 letra; arriba, en una sola fila, dos píldoras compactas de iconos:
@@ -128,12 +123,14 @@ publicar nunca un APK mal firmado.
 
 - `app/src/main/java/com/sergit22/registrovideojuegos/`
   - `MainActivity.kt` — toda la interfaz Compose (pestañas Buscar,
-    Galería, Biblioteca y Calendario, detalle, editor, filtros).
+    Recomendaciones, Biblioteca y Calendario, detalle, editor, filtros).
   - `Game.kt` — modelo (tipo, estados con color) y listas de
     plataformas y géneros por tipo.
   - `GameStore.kt` — guardado en JSON local y copia de seguridad.
-  - `Gallery.kt` — segunda sección Galería: mosaico enmarcado y
-    exportación como foto PNG (MediaStore y compartir).
+  - `Recommendations.kt` — segunda sección Recomendaciones: joyas
+    ocultas de Steam y GOG, caché semanal y favoritos con etiqueta.
+  - `Gallery.kt` — foto minimalista de todo el ocio, exportable
+    desde el menú ⋮ como PNG a la galería del móvil (MediaStore).
   - `Covers.kt` — búsqueda de carátulas en Steam/GOG, TVMaze y Apple.
   - `Updater.kt` — comprobación y descarga de actualizaciones.
 - `.github/workflows/build-release.yml` — compilación y publicación
