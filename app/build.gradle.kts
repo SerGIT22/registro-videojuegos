@@ -23,8 +23,8 @@ android {
         applicationId = "com.sergit22.registrovideojuegos"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "2.1.1"
+        versionCode = 17
+        versionName = "2.1.2"
     }
 
     signingConfigs {
