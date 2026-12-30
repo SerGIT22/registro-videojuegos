@@ -22,9 +22,9 @@ estado, tipo, recomendación y nota mínima), **Listado** (todo el ocio,
 con selector Todo/Juegos/Películas/Series),
 **Biblioteca** (icono de libros; agrupados por plataforma, género o
 tipo, o listado plano de todo por orden alfabético con cabeceras de
-letra, con cuatro
-visualizaciones a elegir con la píldora de iconos de arriba a la
-derecha —Grande, Pequeña, Lista y Compacta— que se recuerdan entre
+letra; arriba, en una sola fila, dos píldoras compactas de iconos:
+a la izquierda el agrupador y a la derecha la visualización
+—Grande, Pequeña, Lista y Compacta—, que se recuerdan entre
 aperturas) y **Calendario** (calendario mensual, de lunes a domingo,
 con los días en que terminaste cada registro marcados; al tocar un
 día ves los registros de ese día, y al final quedan los terminados,
