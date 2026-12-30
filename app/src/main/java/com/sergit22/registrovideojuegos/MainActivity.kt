@@ -35,6 +35,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items as lazyItems
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,6 +44,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.ViewHeadline
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
@@ -107,10 +112,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -297,6 +305,25 @@ enum class SortOrder(val label: String) {
 
 /** Pestañas de la barra inferior. */
 enum class MainTab { SEARCH, LIST, LABELS }
+
+/** Visualizaciones de la pestaña Etiquetas. */
+enum class LabelsView(val label: String) {
+    GRANDE("Grande"),
+    PEQUENA("Pequeña"),
+    LISTA("Lista"),
+    COMPACTA("Compacta"),
+}
+
+/**
+ * Vibración háptica sutil del sistema (un toque ligero, sin permiso
+ * VIBRATE): para cambios de pestaña, selección de chips/vistas, FAB y
+ * guardado. Nada de vibraciones largas.
+ */
+@Composable
+fun rememberHapticTick(): () -> Unit {
+    val haptics = LocalHapticFeedback.current
+    return { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+}
 
 data class Filters(
     val platform: String = "",
@@ -681,12 +708,16 @@ fun HomeScreen(
     onImport: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val hapticTick = rememberHapticTick()
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = onAdd,
+                onClick = {
+                    hapticTick()
+                    onAdd()
+                },
                 containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                 contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 shape = RoundedCornerShape(22.dp),
@@ -695,48 +726,56 @@ fun HomeScreen(
             )
         },
         bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            // Menú inferior flotante: píldora con márgenes, sombra y
+            // color expresivo, respetando la barra de gestos.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 12.dp),
             ) {
-                NavigationBarItem(
-                    selected = tab == MainTab.SEARCH,
-                    onClick = { onTabChange(MainTab.SEARCH) },
-                    icon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    label = { Text("Buscar") },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                )
-                NavigationBarItem(
-                    selected = tab == MainTab.LIST,
-                    onClick = { onTabChange(MainTab.LIST) },
-                    icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
-                    label = { Text("Listado") },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                )
-                NavigationBarItem(
-                    selected = tab == MainTab.LABELS,
-                    onClick = { onTabChange(MainTab.LABELS) },
-                    icon = { Icon(Icons.Filled.Label, contentDescription = null) },
-                    label = { Text("Etiquetas") },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                )
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(10.dp, RoundedCornerShape(999.dp)),
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        FloatingNavItem(
+                            selected = tab == MainTab.SEARCH,
+                            icon = Icons.Filled.Search,
+                            label = "Buscar",
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            if (tab != MainTab.SEARCH) hapticTick()
+                            onTabChange(MainTab.SEARCH)
+                        }
+                        FloatingNavItem(
+                            selected = tab == MainTab.LIST,
+                            icon = Icons.AutoMirrored.Filled.List,
+                            label = "Listado",
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            if (tab != MainTab.LIST) hapticTick()
+                            onTabChange(MainTab.LIST)
+                        }
+                        FloatingNavItem(
+                            selected = tab == MainTab.LABELS,
+                            icon = Icons.Filled.Label,
+                            label = "Etiquetas",
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            if (tab != MainTab.LABELS) hapticTick()
+                            onTabChange(MainTab.LABELS)
+                        }
+                    }
+                }
             }
         },
     ) { innerPadding ->
@@ -870,6 +909,46 @@ fun HomeScreen(
     }
 }
 
+/** Una opción del menú inferior flotante, con indicador en píldora. */
+@Composable
+fun FloatingNavItem(
+    selected: Boolean,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(999.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            Color.Transparent
+        },
+        contentColor = if (selected) {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(icon, contentDescription = label, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.height(2.dp))
+            Text(
+                label,
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
 @Composable
 fun EmptyMessage(text: String) {
     Box(
@@ -886,10 +965,11 @@ fun EmptyMessage(text: String) {
 @Composable
 fun GamesGrid(games: List<Game>, onOpenGame: (Game) -> Unit) {
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 112.dp),
+        // Dos columnas que llenan el ancho: tarjetas equilibradas en móvil.
+        columns = GridCells.Fixed(2),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp,
+            start = 16.dp, end = 16.dp, top = 16.dp, bottom = 110.dp,
         ),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -1071,7 +1151,23 @@ fun SearchTab(
 /** Pestaña Etiquetas: juegos agrupados por plataforma o por género. */
 @Composable
 fun LabelsTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
+    val context = LocalContext.current
+    val hapticTick = rememberHapticTick()
     var byGenre by remember { mutableStateOf(false) }
+    // La visualización elegida se recuerda entre aperturas.
+    var view by remember {
+        val prefs = context.getSharedPreferences("registro_prefs", android.content.Context.MODE_PRIVATE)
+        mutableStateOf(
+            LabelsView.entries.firstOrNull { it.name == prefs.getString("labels_view", null) }
+                ?: LabelsView.GRANDE,
+        )
+    }
+    fun chooseView(newView: LabelsView) {
+        if (newView != view) hapticTick()
+        view = newView
+        context.getSharedPreferences("registro_prefs", android.content.Context.MODE_PRIVATE)
+            .edit().putString("labels_view", newView.name).apply()
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -1080,7 +1176,10 @@ fun LabelsTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
         ) {
             FilterChip(
                 selected = !byGenre,
-                onClick = { byGenre = false },
+                onClick = {
+                    if (byGenre) hapticTick()
+                    byGenre = false
+                },
                 label = { Text("Plataforma") },
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -1090,7 +1189,10 @@ fun LabelsTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
             )
             FilterChip(
                 selected = byGenre,
-                onClick = { byGenre = true },
+                onClick = {
+                    if (!byGenre) hapticTick()
+                    byGenre = true
+                },
                 label = { Text("Género") },
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
@@ -1098,6 +1200,61 @@ fun LabelsTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
                 ),
                 shape = RoundedCornerShape(999.dp),
             )
+        }
+
+        // Selector de visualización: Grande, Pequeña, Lista o Compacta.
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            shape = RoundedCornerShape(999.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+        ) {
+            Row(
+                modifier = Modifier.padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                LabelsView.entries.forEach { option ->
+                    val selected = view == option
+                    Surface(
+                        onClick = { chooseView(option) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            Color.Transparent
+                        },
+                        contentColor = if (selected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Icon(
+                                when (option) {
+                                    LabelsView.GRANDE -> Icons.Filled.GridView
+                                    LabelsView.PEQUENA -> Icons.Filled.Apps
+                                    LabelsView.LISTA -> Icons.AutoMirrored.Filled.List
+                                    LabelsView.COMPACTA -> Icons.Filled.ViewHeadline
+                                },
+                                contentDescription = "Vista ${option.label}",
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                option.label,
+                                fontSize = 11.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         if (games.isEmpty()) {
@@ -1131,54 +1288,190 @@ fun LabelsTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
                 .map { it.key to it.value.sortedBy { g -> g.title.lowercase() } }
         }
 
-        // Los acentos se resuelven aquí: dentro de la rejilla perezosa no
-        // se pueden invocar composables.
+        // Los acentos se resuelven aquí: dentro de las listas perezosas no
+        // se pueden invocar composables de tema con la misma comodidad.
         val groupAccents = groups.indices.map { accentColors(it) }
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 112.dp),
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp,
-            ),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            groups.forEachIndexed { groupIndex, (name, groupGames) ->
-                val groupAccent = groupAccents[groupIndex]
-                item(
-                    key = "cabecera-$name",
-                    span = { GridItemSpan(maxLineSpan) },
-                ) {
-                    Row(
-                        modifier = Modifier.padding(top = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+
+        when (view) {
+            LabelsView.GRANDE, LabelsView.PEQUENA -> LazyVerticalGrid(
+                columns = GridCells.Fixed(if (view == LabelsView.GRANDE) 2 else 3),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(
+                    if (view == LabelsView.GRANDE) 12.dp else 8.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(
+                    if (view == LabelsView.GRANDE) 14.dp else 10.dp,
+                ),
+            ) {
+                groups.forEachIndexed { groupIndex, (name, groupGames) ->
+                    item(
+                        key = "cabecera-$name",
+                        span = { GridItemSpan(maxLineSpan) },
                     ) {
-                        Text(
-                            name,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = groupAccent.strong,
+                        GroupHeader(name, groupGames.size, groupAccents[groupIndex])
+                    }
+                    items(groupGames, key = { "${name}-${it.id}" }) { game ->
+                        GameCard(
+                            game = game,
+                            compact = view == LabelsView.PEQUENA,
+                            onClick = { onOpenGame(game) },
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = groupAccent.container,
-                            contentColor = groupAccent.onContainer,
-                        ) {
-                            Text(
-                                if (groupGames.size == 1) "1 juego"
-                                else "${groupGames.size} juegos",
-                                modifier = Modifier.padding(
-                                    horizontal = 10.dp, vertical = 3.dp,
-                                ),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
                     }
                 }
-                items(groupGames, key = { "${name}-${it.id}" }) { game ->
-                    GameCard(game = game, onClick = { onOpenGame(game) })
+            }
+
+            LabelsView.LISTA, LabelsView.COMPACTA -> LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(
+                    if (view == LabelsView.LISTA) 10.dp else 6.dp,
+                ),
+            ) {
+                groups.forEachIndexed { groupIndex, (name, groupGames) ->
+                    item(key = "cabecera-$name") {
+                        GroupHeader(name, groupGames.size, groupAccents[groupIndex])
+                    }
+                    lazyItems(groupGames, key = { "${name}-${it.id}" }) { game ->
+                        GameRow(
+                            game = game,
+                            dense = view == LabelsView.COMPACTA,
+                            onClick = { onOpenGame(game) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Cabecera de grupo en Etiquetas: nombre y número de juegos. */
+@Composable
+fun GroupHeader(name: String, count: Int, accent: AccentColors) {
+    Row(
+        modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            name,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = accent.strong,
+        )
+        Spacer(Modifier.width(8.dp))
+        Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = accent.container,
+            contentColor = accent.onContainer,
+        ) {
+            Text(
+                if (count == 1) "1 juego" else "$count juegos",
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+
+/** Fila de juego para las vistas Lista y Compacta de Etiquetas. */
+@Composable
+fun GameRow(game: Game, dense: Boolean, onClick: () -> Unit) {
+    val accent = gameAccent(game)
+    Card(
+        onClick = onClick,
+        shape = RoundedCornerShape(if (dense) 16.dp else 22.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = accent.container,
+            contentColor = accent.onContainer,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(
+                horizontal = 10.dp,
+                vertical = if (dense) 6.dp else 10.dp,
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CoverImage(
+                game = game,
+                modifier = Modifier
+                    .width(if (dense) 30.dp else 52.dp)
+                    .aspectRatio(2f / 3f)
+                    .clip(RoundedCornerShape(if (dense) 7.dp else 12.dp)),
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    game.title,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = if (dense) 14.sp else 16.sp,
+                    lineHeight = if (dense) 17.sp else 19.sp,
+                    maxLines = if (dense) 1 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!dense) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        listOf(game.platform, game.genre)
+                            .filter { it.isNotEmpty() }
+                            .joinToString(" · "),
+                        color = accent.onContainer.copy(alpha = 0.75f),
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    StatusTag(game)
+                } else {
+                    Text(
+                        game.platform,
+                        color = accent.onContainer.copy(alpha = 0.75f),
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Filled.Star,
+                        contentDescription = null,
+                        tint = accent.strong,
+                        modifier = Modifier.size(if (dense) 14.dp else 16.dp),
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    Text(
+                        formatScore(game.score),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = if (dense) 13.sp else 15.sp,
+                    )
+                }
+                if (dense) {
+                    Spacer(Modifier.height(4.dp))
+                    // Punto con el color del estado y su nombre en corto.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val (dotColor, _) = statusColors(game.status)
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(dotColor)
+                                .background(Color.Transparent),
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            game.status.label,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
@@ -1186,24 +1479,24 @@ fun LabelsTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
 }
 
 @Composable
-fun GameCard(game: Game, onClick: () -> Unit) {
+fun GameCard(game: Game, compact: Boolean = false, onClick: () -> Unit) {
     val accent = gameAccent(game)
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(if (compact) 20.dp else 28.dp),
         colors = CardDefaults.cardColors(
             containerColor = accent.container,
             contentColor = accent.onContainer,
         ),
     ) {
-    Column(modifier = Modifier.padding(10.dp)) {
+    Column(modifier = Modifier.padding(if (compact) 6.dp else 10.dp)) {
         Box {
             CoverImage(
                 game = game,
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(2f / 3f)
-                    .clip(RoundedCornerShape(20.dp)),
+                    .clip(RoundedCornerShape(if (compact) 14.dp else 20.dp)),
             )
             // Nota sobre la carátula, en pastilla oscura.
             Surface(
@@ -1255,16 +1548,18 @@ fun GameCard(game: Game, onClick: () -> Unit) {
         Text(
             game.title,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 14.sp,
-            lineHeight = 17.sp,
+            fontSize = if (compact) 12.sp else 14.sp,
+            lineHeight = if (compact) 15.sp else 17.sp,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
-            game.platform,
-            color = accent.onContainer.copy(alpha = 0.75f),
-            fontSize = 12.sp,
-        )
+        if (!compact) {
+            Text(
+                game.platform,
+                color = accent.onContainer.copy(alpha = 0.75f),
+                fontSize = 12.sp,
+            )
+        }
         Spacer(Modifier.height(5.dp))
         StatusTag(game)
     }
@@ -1324,7 +1619,7 @@ fun DetailScreen(
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
     val accent = gameAccent(game)
-    // La reseña va en el tono siguiente al de la cabecera.
+    // La reseña va en el tono siguiente al de la ficha.
     val reviewAccent = accentColors(
         (game.id * 31 + game.title.hashCode()).toInt() + 1,
     )
@@ -1353,117 +1648,144 @@ fun DetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 28.dp),
         ) {
+            // Ficha compacta: carátula mediana a la izquierda y los datos
+            // a su derecha, sin ocupar media pantalla.
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(36.dp),
+                shape = RoundedCornerShape(32.dp),
                 color = accent.container,
                 contentColor = accent.onContainer,
             ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
+                Row(modifier = Modifier.padding(16.dp)) {
                     CoverImage(
                         game = game,
                         modifier = Modifier
-                            .width(220.dp)
+                            .width(132.dp)
                             .aspectRatio(2f / 3f)
-                            .clip(RoundedCornerShape(28.dp)),
+                            .clip(RoundedCornerShape(20.dp)),
                     )
-                    Spacer(Modifier.height(20.dp))
-                    Text(
-                        game.title,
-                        fontSize = 30.sp,
-                        lineHeight = 34.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-0.5).sp,
-                        textAlign = TextAlign.Center,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(
-                            8.dp, Alignment.CenterHorizontally,
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    Spacer(Modifier.width(16.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            game.title,
+                            fontSize = 24.sp,
+                            lineHeight = 28.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.5).sp,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(8.dp))
                         StatusTag(game)
-                        InfoChip(game.platform, accentIndex = 0)
-                        if (game.genre.isNotEmpty()) InfoChip(game.genre, accentIndex = 1)
-                        game.tags.forEachIndexed { tagIndex, tag ->
-                            InfoChip(tag, accentIndex = tagIndex + 2)
+                        Spacer(Modifier.height(10.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            InfoChip(game.platform, accentIndex = 0)
+                            if (game.genre.isNotEmpty()) {
+                                InfoChip(game.genre, accentIndex = 1)
+                            }
+                            game.tags.forEachIndexed { tagIndex, tag ->
+                                InfoChip(tag, accentIndex = tagIndex + 2)
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Filled.Star,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                formatScore(game.score),
+                                fontSize = 26.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                " / 10",
+                                color = accent.onContainer.copy(alpha = 0.7f),
+                                fontSize = 15.sp,
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Filled.ThumbUp,
+                                contentDescription = null,
+                                tint = if (game.recommend) {
+                                    accent.strong
+                                } else {
+                                    accent.onContainer.copy(alpha = 0.4f)
+                                },
+                                modifier = Modifier.size(17.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                if (game.recommend) {
+                                    "Lo recomiendas"
+                                } else {
+                                    "No lo recomiendas"
+                                },
+                                fontSize = 14.sp,
+                                color = if (game.recommend) {
+                                    accent.onContainer
+                                } else {
+                                    accent.onContainer.copy(alpha = 0.7f)
+                                },
+                            )
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(20.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Filled.Star,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.tertiary,
-                    modifier = Modifier.size(28.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    formatScore(game.score),
-                    fontSize = 34.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(" / 10", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 18.sp)
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Filled.ThumbUp,
-                    contentDescription = null,
-                    tint = if (game.recommend) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.outlineVariant
-                    },
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    if (game.recommend) "Lo recomiendas" else "No lo recomiendas",
-                    color = if (game.recommend) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-            }
+
             if (game.review.isNotBlank()) {
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(14.dp))
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
                         containerColor = reviewAccent.container,
                         contentColor = reviewAccent.onContainer,
                     ),
-                    shape = RoundedCornerShape(28.dp),
+                    shape = RoundedCornerShape(24.dp),
                 ) {
-                    Text(
-                        game.review,
-                        modifier = Modifier.padding(16.dp),
-                        fontSize = 16.sp,
-                        lineHeight = 23.sp,
-                    )
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            "Reseña",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = reviewAccent.strong,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            game.review,
+                            fontSize = 15.sp,
+                            lineHeight = 21.sp,
+                        )
+                    }
                 }
             }
-            Spacer(Modifier.height(28.dp))
+
+            Spacer(Modifier.height(16.dp))
             Button(
                 onClick = onEdit,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
                 shape = RoundedCornerShape(999.dp),
             ) {
-                Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(
+                    Icons.Filled.Edit,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
                 Spacer(Modifier.width(8.dp))
-                Text("Editar juego")
+                Text("Editar juego", fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -1502,7 +1824,7 @@ fun InfoChip(text: String, accentIndex: Int = 2) {
     ) {
         Text(
             text,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
         )
@@ -1517,6 +1839,7 @@ fun ChoiceChips(
     selected: String,
     onSelect: (String) -> Unit,
 ) {
+    val hapticTick = rememberHapticTick()
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1525,7 +1848,10 @@ fun ChoiceChips(
             val chipAccent = accentColors(optionIndex)
             FilterChip(
                 selected = option == selected,
-                onClick = { onSelect(option) },
+                onClick = {
+                    if (option != selected) hapticTick()
+                    onSelect(option)
+                },
                 label = { Text(option) },
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = chipAccent.container,
@@ -1545,6 +1871,7 @@ fun FiltersSheet(
     onChange: (Filters) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val hapticTick = rememberHapticTick()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -1597,7 +1924,10 @@ fun FiltersSheet(
             ) {
                 FilterChip(
                     selected = filters.status.isEmpty(),
-                    onClick = { onChange(filters.copy(status = "")) },
+                    onClick = {
+                        if (filters.status.isNotEmpty()) hapticTick()
+                        onChange(filters.copy(status = ""))
+                    },
                     label = { Text("Todos") },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -1609,7 +1939,10 @@ fun FiltersSheet(
                     val (background, foreground) = statusColors(status)
                     FilterChip(
                         selected = filters.status == status.key,
-                        onClick = { onChange(filters.copy(status = status.key)) },
+                        onClick = {
+                            if (filters.status != status.key) hapticTick()
+                            onChange(filters.copy(status = status.key))
+                        },
                         label = { Text(status.label) },
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = background,
@@ -1721,6 +2054,7 @@ fun EditorScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val hapticTick = rememberHapticTick()
 
     var title by remember { mutableStateOf(initial?.title ?: "") }
     var platform by remember { mutableStateOf(initial?.platform ?: "PS5") }
@@ -1936,7 +2270,10 @@ fun EditorScreen(
                     val (background, foreground) = statusColors(option)
                     FilterChip(
                         selected = status == option,
-                        onClick = { status = option },
+                        onClick = {
+                            if (status != option) hapticTick()
+                            status = option
+                        },
                         label = { Text(option.label) },
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = background,
@@ -2042,6 +2379,7 @@ fun EditorScreen(
                     titleError = true
                     toast("Escribe el título del juego.")
                 } else {
+                    hapticTick()
                     onSave(
                         Game(
                             id = initial?.id ?: System.currentTimeMillis(),
