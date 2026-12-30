@@ -1,7 +1,6 @@
 package com.sergit22.registrovideojuegos
 
 import android.graphics.Bitmap
-import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -89,8 +88,6 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -144,23 +141,17 @@ class MainActivity : ComponentActivity() {
 }
 
 /**
- * Tema Material 3 Expressive: color dinámico del sistema en Android 12+
- * (claro u oscuro según el móvil) y, en versiones anteriores, un esquema
- * expresivo propio violeta/turquesa/rosa. Formas muy redondeadas y
- * tipografía con peso extra para el aire expresivo; los únicos colores
- * fijos de la app son las etiquetas de estado.
+ * Tema Material 3 Expressive con esquema multicolor propio (violeta,
+ * turquesa y rosa), claro u oscuro según el móvil. No se usa el color
+ * dinámico del sistema: con un fondo amarillo dejaba toda la app en un
+ * monocromo amarillo/oliva. Formas muy redondeadas y tipografía con
+ * peso extra; los únicos colores fijos ajenos al esquema son las
+ * etiquetas de estado.
  */
 @Composable
 fun RegistroTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
-    val context = LocalContext.current
-    val colorScheme = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (dark) dynamicDarkColorScheme(context)
-            else dynamicLightColorScheme(context)
-        dark -> expressiveDarkScheme()
-        else -> expressiveLightScheme()
-    }
+    val colorScheme = if (dark) expressiveDarkScheme() else expressiveLightScheme()
     val baseTypography = Typography()
     MaterialTheme(
         colorScheme = colorScheme,
@@ -197,7 +188,7 @@ fun RegistroTheme(content: @Composable () -> Unit) {
     )
 }
 
-/** Esquema expresivo claro para Android anterior al 12 (sin color dinámico). */
+/** Esquema expresivo claro multicolor: violeta, turquesa y rosa. */
 private fun expressiveLightScheme() = lightColorScheme(
     primary = Color(0xFF6C3CE9),
     onPrimary = Color.White,
@@ -230,7 +221,7 @@ private fun expressiveLightScheme() = lightColorScheme(
     outlineVariant = Color(0xFFCBC3DA),
 )
 
-/** Esquema expresivo oscuro para Android anterior al 12. */
+/** Esquema expresivo oscuro multicolor, con superficies lavanda visibles. */
 private fun expressiveDarkScheme() = darkColorScheme(
     primary = Color(0xFFCBB8FF),
     onPrimary = Color(0xFF34107A),
@@ -248,20 +239,55 @@ private fun expressiveDarkScheme() = darkColorScheme(
     onError = Color(0xFF690005),
     errorContainer = Color(0xFF93000A),
     onErrorContainer = Color(0xFFFFDAD6),
-    background = Color(0xFF14101F),
+    background = Color(0xFF1B1530),
     onBackground = Color(0xFFE9E2F5),
-    surface = Color(0xFF14101F),
+    surface = Color(0xFF1B1530),
     onSurface = Color(0xFFE9E2F5),
     surfaceVariant = Color(0xFF494455),
     onSurfaceVariant = Color(0xFFCFC6DE),
-    surfaceContainerLowest = Color(0xFF0E0A18),
-    surfaceContainerLow = Color(0xFF1D182B),
-    surfaceContainer = Color(0xFF241E36),
-    surfaceContainerHigh = Color(0xFF2B2342),
-    surfaceContainerHighest = Color(0xFF352B4F),
+    surfaceContainerLowest = Color(0xFF140F24),
+    surfaceContainerLow = Color(0xFF241C3D),
+    surfaceContainer = Color(0xFF2D2349),
+    surfaceContainerHigh = Color(0xFF372B57),
+    surfaceContainerHighest = Color(0xFF443566),
     outline = Color(0xFF948DA6),
     outlineVariant = Color(0xFF494455),
 )
+
+/** Tonos de acento que se reparten por la interfaz para dar variedad. */
+data class AccentColors(
+    val container: Color,
+    val onContainer: Color,
+    val strong: Color,
+    val onStrong: Color,
+)
+
+@Composable
+fun accentColors(index: Int): AccentColors {
+    val scheme = MaterialTheme.colorScheme
+    return when (Math.floorMod(index, 3)) {
+        0 -> AccentColors(
+            scheme.primaryContainer, scheme.onPrimaryContainer,
+            scheme.primary, scheme.onPrimary,
+        )
+        1 -> AccentColors(
+            scheme.secondaryContainer, scheme.onSecondaryContainer,
+            scheme.secondary, scheme.onSecondary,
+        )
+        else -> AccentColors(
+            scheme.tertiaryContainer, scheme.onTertiaryContainer,
+            scheme.tertiary, scheme.onTertiary,
+        )
+    }
+}
+
+/**
+ * Acento estable de cada juego (violeta, turquesa o rosa según su id y
+ * título): no cambia al hacer scroll ni entre pestañas.
+ */
+@Composable
+fun gameAccent(game: Game): AccentColors =
+    accentColors((game.id * 31 + game.title.hashCode()).toInt())
 
 enum class SortOrder(val label: String) {
     RECENT("Más recientes"),
@@ -661,8 +687,8 @@ fun HomeScreen(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onAdd,
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 shape = RoundedCornerShape(22.dp),
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
                 text = { Text("Añadir", fontWeight = FontWeight.Bold) },
@@ -717,14 +743,17 @@ fun HomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                // Solo el hueco inferior de la barra de navegación: el
+                // inset superior lo pone la cabecera con statusBarsPadding.
+                // Aplicar innerPadding entero duplicaba el inset de la
+                // barra de estado y dejaba un hueco grande sobre el título.
+                .padding(bottom = innerPadding.calculateBottomPadding()),
         ) {
-            // Título grande pegado arriba (solo el inset de la barra de
-            // estado y un respiro corto), con el menú ⋮ a la derecha.
+            // Título grande pegado arriba: barra de estado + 8dp.
             Row(
                 modifier = Modifier
                     .statusBarsPadding()
-                    .padding(start = 20.dp, end = 8.dp, top = 4.dp),
+                    .padding(start = 20.dp, end = 8.dp, top = 8.dp),
                 verticalAlignment = Alignment.Top,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -906,8 +935,11 @@ fun SearchTab(
                 },
                 shape = RoundedCornerShape(999.dp),
                 colors = TextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    focusedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.secondaryContainer
+                        .copy(alpha = 0.55f),
+                    focusedTextColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    unfocusedTextColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
                     disabledIndicatorColor = Color.Transparent,
@@ -918,6 +950,10 @@ fun SearchTab(
                 FilledTonalButton(
                     onClick = onOpenFilters,
                     shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
                 ) {
                     BadgedBox(
                         badge = {
@@ -989,7 +1025,8 @@ fun SearchTab(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    activeChips.forEach { (label, clear) ->
+                    activeChips.forEachIndexed { chipIndex, (label, clear) ->
+                        val chipAccent = accentColors(chipIndex)
                         FilterChip(
                             selected = true,
                             onClick = clear,
@@ -1002,9 +1039,9 @@ fun SearchTab(
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                selectedTrailingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                selectedContainerColor = chipAccent.container,
+                                selectedLabelColor = chipAccent.onContainer,
+                                selectedTrailingIconColor = chipAccent.onContainer,
                             ),
                             shape = RoundedCornerShape(999.dp),
                         )
@@ -1046,8 +1083,8 @@ fun LabelsTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
                 onClick = { byGenre = false },
                 label = { Text("Plataforma") },
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 ),
                 shape = RoundedCornerShape(999.dp),
             )
@@ -1056,8 +1093,8 @@ fun LabelsTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
                 onClick = { byGenre = true },
                 label = { Text("Género") },
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 ),
                 shape = RoundedCornerShape(999.dp),
             )
@@ -1094,6 +1131,9 @@ fun LabelsTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
                 .map { it.key to it.value.sortedBy { g -> g.title.lowercase() } }
         }
 
+        // Los acentos se resuelven aquí: dentro de la rejilla perezosa no
+        // se pueden invocar composables.
+        val groupAccents = groups.indices.map { accentColors(it) }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 112.dp),
             modifier = Modifier.fillMaxSize(),
@@ -1103,7 +1143,8 @@ fun LabelsTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            groups.forEach { (name, groupGames) ->
+            groups.forEachIndexed { groupIndex, (name, groupGames) ->
+                val groupAccent = groupAccents[groupIndex]
                 item(
                     key = "cabecera-$name",
                     span = { GridItemSpan(maxLineSpan) },
@@ -1116,15 +1157,24 @@ fun LabelsTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
                             name,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = groupAccent.strong,
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text(
-                            if (groupGames.size == 1) "1 juego"
-                            else "${groupGames.size} juegos",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 13.sp,
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = groupAccent.container,
+                            contentColor = groupAccent.onContainer,
+                        ) {
+                            Text(
+                                if (groupGames.size == 1) "1 juego"
+                                else "${groupGames.size} juegos",
+                                modifier = Modifier.padding(
+                                    horizontal = 10.dp, vertical = 3.dp,
+                                ),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
                     }
                 }
                 items(groupGames, key = { "${name}-${it.id}" }) { game ->
@@ -1137,12 +1187,13 @@ fun LabelsTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
 
 @Composable
 fun GameCard(game: Game, onClick: () -> Unit) {
+    val accent = gameAccent(game)
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onSurface,
+            containerColor = accent.container,
+            contentColor = accent.onContainer,
         ),
     ) {
     Column(modifier = Modifier.padding(10.dp)) {
@@ -1187,12 +1238,12 @@ fun GameCard(game: Game, onClick: () -> Unit) {
                         .align(Alignment.TopEnd)
                         .padding(6.dp),
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    color = accent.strong,
                 ) {
                     Icon(
                         Icons.Filled.ThumbUp,
                         contentDescription = "Recomendado",
-                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                        tint = accent.onStrong,
                         modifier = Modifier
                             .padding(5.dp)
                             .size(14.dp),
@@ -1211,7 +1262,7 @@ fun GameCard(game: Game, onClick: () -> Unit) {
         )
         Text(
             game.platform,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = accent.onContainer.copy(alpha = 0.75f),
             fontSize = 12.sp,
         )
         Spacer(Modifier.height(5.dp))
@@ -1220,7 +1271,7 @@ fun GameCard(game: Game, onClick: () -> Unit) {
     }
 }
 
-/** Carátula guardada, o placeholder negro con la inicial si no hay. */
+/** Carátula guardada, o placeholder de color con la inicial si no hay. */
 @Composable
 fun CoverImage(game: Game, modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -1237,20 +1288,21 @@ fun CoverImage(game: Game, modifier: Modifier = Modifier) {
             contentScale = ContentScale.Crop,
         )
     } else {
+        val accent = gameAccent(game)
         Box(
-            modifier = modifier.background(MaterialTheme.colorScheme.primaryContainer),
+            modifier = modifier.background(accent.strong),
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     game.title.trim().firstOrNull()?.uppercase() ?: "?",
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    color = accent.onStrong,
                     fontSize = 44.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
                     game.title,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+                    color = accent.onStrong.copy(alpha = 0.85f),
                     fontSize = 11.sp,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
@@ -1271,6 +1323,11 @@ fun DetailScreen(
     onDelete: () -> Unit,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
+    val accent = gameAccent(game)
+    // La reseña va en el tono siguiente al de la cabecera.
+    val reviewAccent = accentColors(
+        (game.id * 31 + game.title.hashCode()).toInt() + 1,
+    )
     BackHandler { onBack() }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -1303,8 +1360,8 @@ fun DetailScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(36.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                color = accent.container,
+                contentColor = accent.onContainer,
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
@@ -1334,9 +1391,11 @@ fun DetailScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         StatusTag(game)
-                        InfoChip(game.platform)
-                        if (game.genre.isNotEmpty()) InfoChip(game.genre)
-                        game.tags.forEach { InfoChip(it) }
+                        InfoChip(game.platform, accentIndex = 0)
+                        if (game.genre.isNotEmpty()) InfoChip(game.genre, accentIndex = 1)
+                        game.tags.forEachIndexed { tagIndex, tag ->
+                            InfoChip(tag, accentIndex = tagIndex + 2)
+                        }
                     }
                 }
             }
@@ -1383,8 +1442,8 @@ fun DetailScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        containerColor = reviewAccent.container,
+                        contentColor = reviewAccent.onContainer,
                     ),
                     shape = RoundedCornerShape(28.dp),
                 ) {
@@ -1434,11 +1493,12 @@ fun DetailScreen(
 }
 
 @Composable
-fun InfoChip(text: String) {
+fun InfoChip(text: String, accentIndex: Int = 2) {
+    val accent = accentColors(accentIndex)
     Surface(
         shape = RoundedCornerShape(999.dp),
-        color = MaterialTheme.colorScheme.tertiaryContainer,
-        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        color = accent.strong,
+        contentColor = accent.onStrong,
     ) {
         Text(
             text,
@@ -1461,14 +1521,15 @@ fun ChoiceChips(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        options.forEach { option ->
+        options.forEachIndexed { optionIndex, option ->
+            val chipAccent = accentColors(optionIndex)
             FilterChip(
                 selected = option == selected,
                 onClick = { onSelect(option) },
                 label = { Text(option) },
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    selectedContainerColor = chipAccent.container,
+                    selectedLabelColor = chipAccent.onContainer,
                 ),
                 shape = RoundedCornerShape(999.dp),
             )
