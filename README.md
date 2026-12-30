@@ -4,22 +4,29 @@ App de Android para llevar el registro de tus videojuegos: carátula,
 plataforma, género, etiquetas, reseña, nota de 0 a 10 con décimas
 (8,2), si lo recomiendas y su estado con etiqueta de color (amarillo
 «Lo tengo», verde «Terminado», azul «Platinado», naranja «Suscripción»
-con su servicio, blanco «Sin empezar» y rojo «A medias»).
+con su servicio, blanco «Sin empezar» y rojo «A medias») y la fecha
+en que lo terminaste, si quieres ponerla.
 
 Galería de miniaturas con color Material 3 Expressive: color dinámico
 del sistema (el de tu fondo de pantalla, claro u oscuro según el
 móvil; en Android anterior a 12, un esquema expresivo propio de
 reserva) repartido por tarjetas, buscador, barra inferior y detalle;
 las etiquetas de estado conservan siempre sus colores. Menú inferior
-flotante de tres pestañas solo con iconos, que se animan al cambiar de
+flotante de cuatro pestañas solo con iconos, que se animan al cambiar de
 sección, con vibración háptica sutil al cambiar y al seleccionar: **Buscar**
 (búsqueda completa con filtros por plataforma, género, etiqueta,
-estado, recomendación y nota mínima), **Listado** (todos los juegos) y
+estado, recomendación y nota mínima), **Listado** (todos los juegos),
 **Etiquetas** (agrupados por plataforma o por género, con cuatro
 visualizaciones a elegir con la píldora de iconos de arriba a la
 derecha —Grande, Pequeña, Lista y Compacta— que se recuerdan entre
-aperturas). El detalle de cada juego es una ficha
-compacta con la carátula a un lado.
+aperturas) y **Calendario** (calendario mensual, de lunes a domingo,
+con los días en que terminaste cada juego marcados; al tocar un día
+ves los juegos de ese día, y al final quedan los terminados o
+platinados sin fecha para ponérsela). La fecha de finalización se
+pone editando el juego, con un selector de fecha, y se puede quitar;
+nunca se rellena sola. El detalle de cada juego es una ficha
+compacta con la carátula a un lado y, si tiene fecha, cuándo lo
+terminaste.
 
 Es una app nativa en Kotlin con Jetpack Compose. Los datos viven solo en
 tu móvil: no hay cuentas ni servidor. Las carátulas se buscan en Steam y
@@ -104,7 +111,7 @@ publicar nunca un APK mal firmado.
 
 - `app/src/main/java/com/sergit22/registrovideojuegos/`
   - `MainActivity.kt` — toda la interfaz Compose (pestañas Buscar,
-    Listado y Etiquetas, detalle, editor, filtros).
+    Listado, Etiquetas y Calendario, detalle, editor, filtros).
   - `Game.kt` — modelo, estados con color y listas de plataformas y
     géneros.
   - `GameStore.kt` — guardado en JSON local y copia de seguridad.
