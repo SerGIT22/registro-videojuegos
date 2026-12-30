@@ -41,6 +41,9 @@ prueba en varias fuentes sin clave (Apple/iTunes en varios países,
 TVMaze en series y Wikipedia, que resuelve el título en español a
 la obra original), con variantes del título y las candidatas
 ordenadas por parecido y con su año, o puedes subir una foto tuya.
+Si ningún resultado se parece al título, no se enseñan carátulas sin
+relación: el aviso recuerda el tipo elegido (siempre visible arriba
+del editor) por si hay que cambiarlo y volver a buscar.
 
 ## Cómo se actualiza
 
