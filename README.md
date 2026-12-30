@@ -19,10 +19,11 @@ flotante de cuatro pestañas solo con iconos, que se animan al cambiar de
 sección, con vibración háptica sutil al cambiar y al seleccionar: **Buscar**
 (búsqueda completa con filtros por plataforma, género, etiqueta,
 estado, tipo, recomendación y nota mínima), **Galería** (mosaico
-minimalista con las carátulas de lo jugado y visto, con filtros
-Todo/Terminados y vistas/Este año/Juegos/Películas y series y título
-editable; se exporta como foto PNG a la galería del móvil o se
-comparte),
+minimalista con las carátulas de lo jugado y visto; pantalla limpia
+con los filtros Todo/Terminados y vistas/Este año/Juegos/Películas y
+series en una sola fila con desplazamiento, el título se edita
+tocándolo en la propia foto y exportar/compartir son dos iconos; se
+exporta como foto PNG a la galería del móvil o se comparte),
 **Biblioteca** (icono de libros; agrupados por plataforma, género o
 tipo, o listado plano de todo por orden alfabético con cabeceras de
 letra; arriba, en una sola fila, dos píldoras compactas de iconos:
