@@ -49,7 +49,7 @@ object GameStore {
                     review = "Mu güeno.",
                     score = 9.5,
                     recommend = true,
-                    status = GameStatus.TERMINADO,
+                    statuses = listOf(GameStatus.TERMINADO),
                     coverFile = null,
                     createdAt = 1_767_000_000_000L,
                 ),
@@ -62,7 +62,7 @@ object GameStore {
                     review = "Kratos plataformero en el Grand Prix.",
                     score = 8.2,
                     recommend = true,
-                    status = GameStatus.TERMINADO,
+                    statuses = listOf(GameStatus.TERMINADO),
                     // Su carátula era subida por él: placeholder hasta que la ponga.
                     coverFile = null,
                     createdAt = 1_767_100_000_000L,
@@ -82,7 +82,7 @@ object GameStore {
     fun save(context: Context, games: List<Game>) {
         val root = JSONObject()
             .put("app", "registro-videojuegos")
-            .put("version", 3)
+            .put("version", 4)
             .put("juegos", gamesToJson(games))
         File(context.filesDir, DATA_FILE).writeText(root.toString())
     }
@@ -102,7 +102,7 @@ object GameStore {
         }
         return JSONObject()
             .put("app", "registro-videojuegos")
-            .put("version", 3)
+            .put("version", 4)
             .put("juegos", array)
             .toString(2)
     }
@@ -148,11 +148,27 @@ object GameStore {
         .put("resena", game.review)
         .put("nota", game.score)
         .put("recomendado", game.recommend)
-        .put("estado", game.status.key)
+        // Varios estados a la vez; «estado» se conserva con el primero
+        // para que una versión antigua de la app aún sepa leerlo.
+        .put("estados", JSONArray(game.statuses.map { it.key }))
+        .put("estado", game.statuses.firstOrNull()?.key ?: GameStatus.TERMINADO.key)
         .put("servicio", game.service)
         .put("fechaFin", game.finishedDate ?: JSONObject.NULL)
         .put("caratula", game.coverFile ?: JSONObject.NULL)
         .put("creadoEn", game.createdAt)
+
+    private fun parseStatuses(obj: JSONObject): List<GameStatus> {
+        val array = obj.optJSONArray("estados")
+        val fromArray = if (array == null) {
+            emptyList()
+        } else {
+            (0 until array.length()).mapNotNull {
+                GameStatus.fromKeyOrNull(array.optString(it))
+            }
+        }
+        if (fromArray.isNotEmpty()) return normalizeStatuses(fromArray)
+        return listOf(GameStatus.fromKey(obj.optString("estado")))
+    }
 
     private fun parseGames(array: JSONArray): List<Game> =
         (0 until array.length()).map { gameFromJson(array.getJSONObject(it)) }
@@ -169,8 +185,9 @@ object GameStore {
             review = obj.optString("resena"),
             score = roundToTenth(obj.optDouble("nota", 0.0)),
             recommend = obj.optBoolean("recomendado", false),
-            // Copias y datos antiguos sin estado: «Terminado» por defecto.
-            status = GameStatus.fromKey(obj.optString("estado")),
+            // Varios estados en «estados»; datos y copias antiguos traen
+            // un solo «estado» (o ninguno: «Terminado» por defecto).
+            statuses = parseStatuses(obj),
             service = obj.optString("servicio"),
             // Copias y datos antiguos sin fecha: null, sin inventar ninguna.
             finishedDate = parseFinishedDate(obj.optString("fechaFin"))?.toString(),
