@@ -6,17 +6,19 @@ plataforma, género, etiquetas, reseña, nota de 0 a 10 con décimas
 «Lo tengo», verde «Terminado», azul «Platinado», naranja «Suscripción»
 con su servicio, blanco «Sin empezar» y rojo «A medias»).
 
-Galería de miniaturas con color Material 3 Expressive: esquema
-multicolor propio (violeta, turquesa y rosa, claro u oscuro según el
-móvil) repartido por tarjetas, buscador, barra inferior y detalle; las
-etiquetas de estado conservan siempre sus colores. Menú inferior
-flotante de tres pestañas, con vibración háptica sutil al cambiar y al
-seleccionar: **Buscar**
+Galería de miniaturas con color Material 3 Expressive: color dinámico
+del sistema (el de tu fondo de pantalla, claro u oscuro según el
+móvil; en Android anterior a 12, un esquema expresivo propio de
+reserva) repartido por tarjetas, buscador, barra inferior y detalle;
+las etiquetas de estado conservan siempre sus colores. Menú inferior
+flotante de tres pestañas solo con iconos, que se animan al cambiar de
+sección, con vibración háptica sutil al cambiar y al seleccionar: **Buscar**
 (búsqueda completa con filtros por plataforma, género, etiqueta,
 estado, recomendación y nota mínima), **Listado** (todos los juegos) y
 **Etiquetas** (agrupados por plataforma o por género, con cuatro
-visualizaciones a elegir —Grande, Pequeña, Lista y Compacta— que se
-recuerdan entre aperturas). El detalle de cada juego es una ficha
+visualizaciones a elegir con la píldora de iconos de arriba a la
+derecha —Grande, Pequeña, Lista y Compacta— que se recuerdan entre
+aperturas). El detalle de cada juego es una ficha
 compacta con la carátula a un lado.
 
 Es una app nativa en Kotlin con Jetpack Compose. Los datos viven solo en
