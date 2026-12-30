@@ -2,7 +2,8 @@
 
 App de Android para llevar el registro de tus videojuegos: carátula,
 plataforma, género, etiquetas, reseña, nota de 0 a 10 con décimas
-(8,2), si lo recomiendas y su estado con etiqueta de color (amarillo
+(8,2), si lo recomiendas y sus estados con etiqueta de color —puedes
+poner varios a la vez, como Terminado + Platinado— (amarillo
 «Lo tengo», verde «Terminado», azul «Platinado», naranja «Suscripción»
 con su servicio, blanco «Sin empezar» y rojo «A medias») y la fecha
 en que lo terminaste, si quieres ponerla.
