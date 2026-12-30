@@ -17,6 +17,7 @@ import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,19 +28,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -157,6 +162,9 @@ fun GalleryTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
         mutableStateOf(defaultGalleryTitle(filter))
     }
     var working by remember { mutableStateOf(false) }
+    var editingTitle by remember { mutableStateOf(false) }
+    var titleDraft by remember { mutableStateOf("") }
+    val hapticTick = rememberHapticTick()
 
     val visible = remember(games, filter) { galleryGames(games, filter) }
     val stats = remember(visible) { galleryStats(visible) }
@@ -194,31 +202,103 @@ fun GalleryTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 100.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
     ) {
-        ChoiceChips(
-            options = GalleryFilter.entries.map { it.label },
-            selected = filter.label,
-            onSelect = { label ->
-                filter = GalleryFilter.entries.first { it.label == label }
-            },
-        )
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = title,
-            onValueChange = { title = it },
+        // Una sola fila de controles: chips con desplazamiento
+        // horizontal a la izquierda y exportar/compartir como iconos
+        // a la derecha. La foto manda; nada más compite con ella.
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Título de la foto") },
-            singleLine = true,
-            shape = RoundedCornerShape(20.dp),
-        )
-        Spacer(Modifier.height(14.dp))
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                GalleryFilter.entries.forEach { option ->
+                    val selected = option == filter
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        contentColor = if (selected) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        modifier = Modifier.clickable {
+                            if (!selected) hapticTick()
+                            filter = option
+                        },
+                    ) {
+                        Text(
+                            option.label,
+                            fontSize = 13.sp,
+                            fontWeight = if (selected) {
+                                FontWeight.Bold
+                            } else {
+                                FontWeight.Medium
+                            },
+                            maxLines = 1,
+                            modifier = Modifier.padding(
+                                horizontal = 12.dp,
+                                vertical = 7.dp,
+                            ),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ) {
+                Row {
+                    IconButton(
+                        onClick = { export(share = false) },
+                        enabled = visible.isNotEmpty() && !working,
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        if (working) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            Icon(
+                                Icons.Filled.Download,
+                                contentDescription = "Exportar foto",
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = { export(share = true) },
+                        enabled = visible.isNotEmpty() && !working,
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Icon(
+                            Icons.Filled.Share,
+                            contentDescription = "Compartir foto",
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
 
         if (visible.isEmpty()) {
             Text(
                 when {
                     games.isEmpty() ->
-                        "Todavía no hay registros. Pulsa el + para apuntar el primero y tu galería empezará a llenarse."
+                        "Todavía no hay registros. Añade el primero desde otra sección y tu galería empezará a llenarse."
                     filter == GalleryFilter.ESTE_ANO ->
                         "Nada con fecha de este año todavía. Pon la fecha en que terminaste o viste algo, o elige otro filtro."
                     else ->
@@ -235,41 +315,41 @@ fun GalleryTab(games: List<Game>, onOpenGame: (Game) -> Unit) {
                 games = visible,
                 title = title.ifBlank { defaultGalleryTitle(filter) },
                 stats = stats,
+                onTitleClick = {
+                    titleDraft = title
+                    editingTitle = true
+                },
                 onOpenGame = onOpenGame,
             )
-            Spacer(Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Button(
-                    onClick = { export(share = false) },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(999.dp),
-                    enabled = !working,
-                ) {
-                    if (working) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.height(16.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        Icon(Icons.Filled.Download, contentDescription = null)
-                    }
-                    Spacer(Modifier.height(0.dp))
-                    Text(" Exportar foto", fontWeight = FontWeight.Bold)
-                }
-                FilledTonalButton(
-                    onClick = { export(share = true) },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(999.dp),
-                    enabled = !working,
-                ) {
-                    Icon(Icons.Filled.Share, contentDescription = null)
-                    Text(" Compartir", fontWeight = FontWeight.Bold)
-                }
-            }
         }
+    }
+
+    // El título se edita tocándolo en la propia foto; sin caja de
+    // texto permanente ocupando pantalla.
+    if (editingTitle) {
+        AlertDialog(
+            onDismissRequest = { editingTitle = false },
+            title = { Text("Título de la foto") },
+            text = {
+                OutlinedTextField(
+                    value = titleDraft,
+                    onValueChange = { titleDraft = it },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    title = titleDraft
+                    editingTitle = false
+                }) { Text("Guardar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingTitle = false }) {
+                    Text("Cancelar")
+                }
+            },
+        )
     }
 }
 
@@ -279,6 +359,7 @@ private fun GalleryFramePreview(
     games: List<Game>,
     title: String,
     stats: String,
+    onTitleClick: () -> Unit,
     onOpenGame: (Game) -> Unit,
 ) {
     val columns = galleryColumns(games.size)
@@ -291,14 +372,27 @@ private fun GalleryFramePreview(
         Column(
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 26.dp),
         ) {
-            Text(
-                title,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = FrameTitle,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.clickable { onTitleClick() },
+            ) {
+                Text(
+                    title,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = FrameTitle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Spacer(Modifier.width(6.dp))
+                Icon(
+                    Icons.Filled.Edit,
+                    contentDescription = "Editar título de la foto",
+                    tint = FrameMuted,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
             Spacer(Modifier.height(4.dp))
             Text(
                 stats,
