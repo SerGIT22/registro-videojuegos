@@ -20,7 +20,9 @@ sección, con vibración háptica sutil al cambiar y al seleccionar: **Buscar**
 (búsqueda completa con filtros por plataforma, género, etiqueta,
 estado, tipo, recomendación y nota mínima), **Listado** (todo el ocio,
 con selector Todo/Juegos/Películas/Series),
-**Etiquetas** (agrupados por plataforma, género o tipo, con cuatro
+**Biblioteca** (icono de libros; agrupados por plataforma, género o
+tipo, o listado plano de todo por orden alfabético con cabeceras de
+letra, con cuatro
 visualizaciones a elegir con la píldora de iconos de arriba a la
 derecha —Grande, Pequeña, Lista y Compacta— que se recuerdan entre
 aperturas) y **Calendario** (calendario mensual, de lunes a domingo,
