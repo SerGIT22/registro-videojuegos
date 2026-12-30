@@ -33,10 +33,43 @@ enum class GameStatus(val key: String, val label: String) {
     }
 }
 
-/** Un videojuego del registro. */
+/** Tipo de registro: videojuego, película o serie. */
+enum class MediaType(val key: String, val label: String, val plural: String) {
+    VIDEOJUEGO("videojuego", "Videojuego", "Juegos"),
+    PELICULA("pelicula", "Película", "Películas"),
+    SERIE("serie", "Serie", "Series");
+
+    companion object {
+        /** Datos y copias antiguos sin tipo: videojuego, que es lo que eran. */
+        fun fromKey(key: String?): MediaType =
+            entries.firstOrNull { it.key == key || it.label == key } ?: VIDEOJUEGO
+    }
+}
+
+/** Etiqueta del estado adaptada al tipo (Vista, En curso, La tengo…). */
+fun GameStatus.labelFor(type: MediaType): String = when (this) {
+    GameStatus.LO_TENGO -> if (type == MediaType.VIDEOJUEGO) "Lo tengo" else "La tengo"
+    GameStatus.TERMINADO -> when (type) {
+        MediaType.VIDEOJUEGO -> "Terminado"
+        MediaType.PELICULA -> "Vista"
+        MediaType.SERIE -> "Terminada"
+    }
+    GameStatus.PLATINADO -> "Platinado"
+    GameStatus.SUSCRIPCION -> "Suscripción"
+    GameStatus.SIN_EMPEZAR -> if (type == MediaType.PELICULA) "Sin ver" else "Sin empezar"
+    GameStatus.A_MEDIAS -> if (type == MediaType.SERIE) "En curso" else "A medias"
+}
+
+/** Estados que puede llevar cada tipo: Platinado solo en videojuegos. */
+fun statusesFor(type: MediaType): List<GameStatus> =
+    GameStatus.entries.filter { type == MediaType.VIDEOJUEGO || it != GameStatus.PLATINADO }
+
+/** Un registro de ocio: videojuego, película o serie. */
 data class Game(
     val id: Long,
     val title: String,
+    /** Videojuego, película o serie; los datos antiguos son videojuegos. */
+    val type: MediaType = MediaType.VIDEOJUEGO,
     val platform: String,
     val genre: String = "",
     val tags: List<String> = emptyList(),
@@ -62,11 +95,32 @@ val PLATFORMS = listOf(
     "PC", "Steam Deck", "Otro",
 )
 
+/** Dónde se vio una película o serie: solo se elige, no se escribe. */
+val WATCH_PLATFORMS = listOf(
+    "Cine", "Netflix", "Disney+", "Max", "Prime Video", "Apple TV+",
+    "Movistar Plus+", "Filmin", "SkyShowtime", "Blu-ray/DVD", "TV", "Otra",
+)
+
+/** Plataformas según el tipo: consola/PC en juegos, dónde se vio en cine y series. */
+fun platformsFor(type: MediaType): List<String> =
+    if (type == MediaType.VIDEOJUEGO) PLATFORMS else WATCH_PLATFORMS
+
 /** Géneros del selector: solo se elige, no se escribe. Vacío = sin género. */
 val GENRES = listOf(
     "Acción", "Aventura", "RPG", "Plataformas", "Shooter", "Estrategia",
     "Deportes", "Carreras", "Puzzle", "Terror", "Simulación", "Lucha", "Otro",
 )
+
+/** Géneros audiovisuales para películas y series: solo se elige. */
+val AV_GENRES = listOf(
+    "Acción", "Animación", "Aventura", "Ciencia ficción", "Comedia",
+    "Crimen", "Documental", "Drama", "Fantasía", "Guerra", "Historia",
+    "Misterio", "Musical", "Romance", "Suspense", "Terror", "Western", "Otro",
+)
+
+/** Géneros según el tipo. */
+fun genresFor(type: MediaType): List<String> =
+    if (type == MediaType.VIDEOJUEGO) GENRES else AV_GENRES
 
 /** Lee una fecha ISO yyyy-MM-dd guardada; null si no hay o no es válida. */
 fun parseFinishedDate(iso: String?): LocalDate? =
@@ -100,6 +154,10 @@ fun Game.hasStatus(status: GameStatus): Boolean = status in statuses
  * orden del selector y nunca vacía (sin ninguno, «Terminado», que es
  * lo que eran los juegos del registro original).
  */
-fun normalizeStatuses(statuses: Collection<GameStatus>): List<GameStatus> =
-    GameStatus.entries.filter { it in statuses }
+fun normalizeStatuses(
+    statuses: Collection<GameStatus>,
+    type: MediaType = MediaType.VIDEOJUEGO,
+): List<GameStatus> =
+    // Platinado solo en videojuegos: al pasar a película/serie se retira.
+    statusesFor(type).filter { it in statuses }
         .ifEmpty { listOf(GameStatus.TERMINADO) }
