@@ -1,12 +1,14 @@
-# Registro de videojuegos
+# Registro de ocio
 
-App de Android para llevar el registro de tus videojuegos: carátula,
-plataforma, género, etiquetas, reseña, nota de 0 a 10 con décimas
-(8,2), si lo recomiendas y sus estados con etiqueta de color —puedes
-poner varios a la vez, como Terminado + Platinado— (amarillo
-«Lo tengo», verde «Terminado», azul «Platinado», naranja «Suscripción»
-con su servicio, blanco «Sin empezar» y rojo «A medias») y la fecha
-en que lo terminaste, si quieres ponerla.
+App de Android para llevar el registro de tu ocio: videojuegos,
+películas y series, cada uno con su carátula, plataforma o dónde lo
+viste, género, etiquetas, reseña, nota de 0 a 10 con décimas (8,2),
+si lo recomiendas y sus estados con etiqueta de color —puedes poner
+varios a la vez, como Terminado + Platinado— (amarillo «Lo tengo»,
+verde «Terminado»/«Vista», azul «Platinado» solo en juegos, naranja
+«Suscripción» con su servicio, blanco «Sin empezar»/«Sin ver» y rojo
+«A medias»/«En curso») y la fecha en que lo terminaste o la viste,
+si quieres ponerla.
 
 Galería de miniaturas con color Material 3 Expressive: color dinámico
 del sistema (el de tu fondo de pantalla, claro u oscuro según el
@@ -16,22 +18,24 @@ las etiquetas de estado conservan siempre sus colores. Menú inferior
 flotante de cuatro pestañas solo con iconos, que se animan al cambiar de
 sección, con vibración háptica sutil al cambiar y al seleccionar: **Buscar**
 (búsqueda completa con filtros por plataforma, género, etiqueta,
-estado, recomendación y nota mínima), **Listado** (todos los juegos),
-**Etiquetas** (agrupados por plataforma o por género, con cuatro
+estado, tipo, recomendación y nota mínima), **Listado** (todo el ocio,
+con selector Todo/Juegos/Películas/Series),
+**Etiquetas** (agrupados por plataforma, género o tipo, con cuatro
 visualizaciones a elegir con la píldora de iconos de arriba a la
 derecha —Grande, Pequeña, Lista y Compacta— que se recuerdan entre
 aperturas) y **Calendario** (calendario mensual, de lunes a domingo,
-con los días en que terminaste cada juego marcados; al tocar un día
-ves los juegos de ese día, y al final quedan los terminados o
-platinados sin fecha para ponérsela). La fecha de finalización se
-pone editando el juego, con un selector de fecha, y se puede quitar;
-nunca se rellena sola. El detalle de cada juego es una ficha
+con los días en que terminaste cada registro marcados; al tocar un
+día ves los registros de ese día, y al final quedan los terminados,
+vistas o platinados sin fecha para ponérsela). La fecha se pone
+editando el registro, con un selector de fecha, y se puede quitar;
+nunca se rellena sola. El detalle de cada registro es una ficha
 compacta con la carátula a un lado y, si tiene fecha, cuándo lo
-terminaste.
+terminaste o la viste.
 
 Es una app nativa en Kotlin con Jetpack Compose. Los datos viven solo en
-tu móvil: no hay cuentas ni servidor. Las carátulas se buscan en Steam y
-GOG por el título, o puedes subir una foto tuya.
+tu móvil: no hay cuentas ni servidor. Las carátulas se buscan por el
+título en Steam y GOG (videojuegos), TVMaze (series) y Apple/iTunes
+(películas), o puedes subir una foto tuya.
 
 ## Cómo se actualiza
 
@@ -42,7 +46,7 @@ La app se actualiza desde los *Releases* de este repo de GitHub:
 2. Si la hay, te avisa, descarga el APK y Android te pide confirmar la
    instalación. Ese toque de confirmación es obligatorio fuera de
    Play Store; ninguna app puede instalarse sola en silencio.
-3. Tus juegos y carátulas se conservan al actualizar.
+3. Tus registros y carátulas se conservan al actualizar.
 
 Publicar una versión nueva es subir el código a `main` con la versión
 subida en `app/build.gradle.kts` (`versionName` y `versionCode`).
@@ -76,7 +80,7 @@ distinta y las actualizaciones dejarían de funcionar.
 En el menú **⋮** de la app:
 
 - **Exportar copia de seguridad**: guarda un archivo JSON con todos tus
-  juegos y las carátulas dentro. Guárdalo donde quieras (Drive, tu PC…).
+  registros y las carátulas dentro. Guárdalo donde quieras (Drive, tu PC…).
 - **Importar copia de seguridad**: lee ese archivo y sustituye el
   registro actual por el de la copia. Pide confirmación antes.
 
@@ -113,10 +117,10 @@ publicar nunca un APK mal firmado.
 - `app/src/main/java/com/sergit22/registrovideojuegos/`
   - `MainActivity.kt` — toda la interfaz Compose (pestañas Buscar,
     Listado, Etiquetas y Calendario, detalle, editor, filtros).
-  - `Game.kt` — modelo, estados con color y listas de plataformas y
-    géneros.
+  - `Game.kt` — modelo (tipo, estados con color) y listas de
+    plataformas y géneros por tipo.
   - `GameStore.kt` — guardado en JSON local y copia de seguridad.
-  - `Covers.kt` — búsqueda de carátulas en Steam y GOG.
+  - `Covers.kt` — búsqueda de carátulas en Steam/GOG, TVMaze y Apple.
   - `Updater.kt` — comprobación y descarga de actualizaciones.
 - `.github/workflows/build-release.yml` — compilación y publicación
   automática del APK firmado en cada versión nueva.
