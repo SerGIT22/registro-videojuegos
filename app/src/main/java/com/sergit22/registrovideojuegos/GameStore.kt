@@ -81,8 +81,8 @@ object GameStore {
 
     fun save(context: Context, games: List<Game>) {
         val root = JSONObject()
-            .put("app", "registro-videojuegos")
-            .put("version", 4)
+            .put("app", "registro-ocio")
+            .put("version", 5)
             .put("juegos", gamesToJson(games))
         File(context.filesDir, DATA_FILE).writeText(root.toString())
     }
@@ -101,8 +101,8 @@ object GameStore {
             array.put(obj)
         }
         return JSONObject()
-            .put("app", "registro-videojuegos")
-            .put("version", 4)
+            .put("app", "registro-ocio")
+            .put("version", 5)
             .put("juegos", array)
             .toString(2)
     }
@@ -142,6 +142,7 @@ object GameStore {
     private fun gameToJson(game: Game): JSONObject = JSONObject()
         .put("id", game.id)
         .put("titulo", game.title)
+        .put("tipo", game.type.key)
         .put("plataforma", game.platform)
         .put("genero", game.genre)
         .put("etiquetas", JSONArray(game.tags))
@@ -178,6 +179,8 @@ object GameStore {
         return Game(
             id = obj.optLong("id", System.currentTimeMillis()),
             title = obj.optString("titulo"),
+            // Datos y copias antiguos sin tipo: videojuego.
+            type = MediaType.fromKey(obj.optString("tipo")),
             platform = obj.optString("plataforma", "Otro"),
             genre = obj.optString("genero"),
             tags = (0 until tagsArray.length()).map { tagsArray.optString(it) }
@@ -187,7 +190,10 @@ object GameStore {
             recommend = obj.optBoolean("recomendado", false),
             // Varios estados en «estados»; datos y copias antiguos traen
             // un solo «estado» (o ninguno: «Terminado» por defecto).
-            statuses = parseStatuses(obj),
+            statuses = normalizeStatuses(
+                parseStatuses(obj),
+                MediaType.fromKey(obj.optString("tipo")),
+            ),
             service = obj.optString("servicio"),
             // Copias y datos antiguos sin fecha: null, sin inventar ninguna.
             finishedDate = parseFinishedDate(obj.optString("fechaFin"))?.toString(),
