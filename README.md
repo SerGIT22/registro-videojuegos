@@ -19,7 +19,7 @@ flotante de cuatro pestañas solo con iconos, que se animan al cambiar de
 sección, con vibración háptica sutil al cambiar y al seleccionar: **Buscar**
 (búsqueda completa con filtros por plataforma, género, etiqueta,
 estado, tipo, recomendación y nota mínima), **Galería** (mosaico
-enmarcado con las carátulas de lo jugado y visto, con filtros
+minimalista con las carátulas de lo jugado y visto, con filtros
 Todo/Terminados y vistas/Este año/Juegos/Películas y series y título
 editable; se exporta como foto PNG a la galería del móvil o se
 comparte),
