@@ -17,22 +17,88 @@ data class CoverCandidate(
 )
 
 /**
- * Búsqueda de carátulas en Steam y GOG. Sin claves ni cuentas.
- * Si una fuente falla (sin red, cambio de API…), se sigue con la otra.
- * Todo esto debe llamarse fuera del hilo principal.
+ * Búsqueda de carátulas según el tipo: Steam y GOG para videojuegos,
+ * TVMaze para series e iTunes (Apple) para películas. Sin claves ni
+ * cuentas. Si una fuente falla (sin red, cambio de API…), se sigue
+ * con la otra o con la foto propia. Fuera del hilo principal.
  */
 object Covers {
 
     private const val USER_AGENT =
-        "Mozilla/5.0 (Linux; Android 14) RegistroVideojuegos/1.0"
+        "Mozilla/5.0 (Linux; Android 14) RegistroOcio/2.0"
 
-    fun search(title: String): List<CoverCandidate> {
+    fun search(
+        title: String,
+        type: MediaType = MediaType.VIDEOJUEGO,
+    ): List<CoverCandidate> {
         val query = title.trim()
         if (query.isEmpty()) return emptyList()
         val results = mutableListOf<CoverCandidate>()
-        runCatching { results += searchSteam(query) }
-        runCatching { results += searchGog(query) }
+        when (type) {
+            MediaType.VIDEOJUEGO -> {
+                runCatching { results += searchSteam(query) }
+                runCatching { results += searchGog(query) }
+            }
+            MediaType.SERIE -> runCatching { results += searchTvMaze(query) }
+            MediaType.PELICULA -> runCatching { results += searchItunes(query) }
+        }
         return results.distinctBy { it.urls.firstOrNull() }
+    }
+
+    /** Series en TVMaze, sin clave: póster vertical original y mediano. */
+    private fun searchTvMaze(query: String): List<CoverCandidate> {
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        val array = org.json.JSONArray(
+            httpGetText("https://api.tvmaze.com/search/shows?q=$encoded"),
+        )
+        val candidates = mutableListOf<CoverCandidate>()
+        for (i in 0 until minOf(array.length(), 8)) {
+            val show = array.getJSONObject(i).optJSONObject("show") ?: continue
+            val image = show.optJSONObject("image") ?: continue
+            val urls = listOf(
+                image.optString("original"),
+                image.optString("medium"),
+            ).filter { it.isNotBlank() }
+            if (urls.isEmpty()) continue
+            candidates += CoverCandidate(
+                title = show.optString("name", query),
+                source = "TVMaze",
+                urls = urls,
+            )
+        }
+        return candidates
+    }
+
+    /**
+     * Películas en iTunes Search (Apple), sin clave. Ojo: con
+     * media=movie la API devuelve cero resultados; sin filtro de medio
+     * y country=ES sí trae películas, que se filtran por
+     * kind=feature-movie. El póster viene a 100x100 y se pide a 600.
+     */
+    private fun searchItunes(query: String): List<CoverCandidate> {
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        val url = "https://itunes.apple.com/search?term=$encoded" +
+            "&limit=25&country=ES"
+        val results = JSONObject(httpGetText(url)).optJSONArray("results")
+            ?: return emptyList()
+        val candidates = mutableListOf<CoverCandidate>()
+        for (i in 0 until results.length()) {
+            if (candidates.size >= 8) break
+            val item = results.getJSONObject(i)
+            if (item.optString("kind") != "feature-movie") continue
+            val artwork = item.optString("artworkUrl100")
+            if (artwork.isBlank()) continue
+            val urls = listOf(
+                artwork.replace("100x100bb", "600x600bb"),
+                artwork,
+            ).distinct()
+            candidates += CoverCandidate(
+                title = item.optString("trackName", query),
+                source = "Apple",
+                urls = urls,
+            )
+        }
+        return candidates
     }
 
     private fun searchSteam(query: String): List<CoverCandidate> {
