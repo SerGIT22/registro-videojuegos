@@ -36,8 +36,11 @@ terminaste o la viste.
 
 Es una app nativa en Kotlin con Jetpack Compose. Los datos viven solo en
 tu móvil: no hay cuentas ni servidor. Las carátulas se buscan por el
-título en Steam y GOG (videojuegos), TVMaze (series) y Apple/iTunes
-(películas), o puedes subir una foto tuya.
+título en Steam y GOG (videojuegos); para películas y series se
+prueba en varias fuentes sin clave (Apple/iTunes en varios países,
+TVMaze en series y Wikipedia, que resuelve el título en español a
+la obra original), con variantes del título y las candidatas
+ordenadas por parecido y con su año, o puedes subir una foto tuya.
 
 ## Cómo se actualiza
 
