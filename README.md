@@ -9,11 +9,15 @@ con su servicio, blanco «Sin empezar» y rojo «A medias»).
 Galería de miniaturas con color Material 3 Expressive: esquema
 multicolor propio (violeta, turquesa y rosa, claro u oscuro según el
 móvil) repartido por tarjetas, buscador, barra inferior y detalle; las
-etiquetas de estado conservan siempre sus colores. Barra inferior de
-tres pestañas: **Buscar**
+etiquetas de estado conservan siempre sus colores. Menú inferior
+flotante de tres pestañas, con vibración háptica sutil al cambiar y al
+seleccionar: **Buscar**
 (búsqueda completa con filtros por plataforma, género, etiqueta,
 estado, recomendación y nota mínima), **Listado** (todos los juegos) y
-**Etiquetas** (agrupados por plataforma o por género).
+**Etiquetas** (agrupados por plataforma o por género, con cuatro
+visualizaciones a elegir —Grande, Pequeña, Lista y Compacta— que se
+recuerdan entre aperturas). El detalle de cada juego es una ficha
+compacta con la carátula a un lado.
 
 Es una app nativa en Kotlin con Jetpack Compose. Los datos viven solo en
 tu móvil: no hay cuentas ni servidor. Las carátulas se buscan en Steam y
