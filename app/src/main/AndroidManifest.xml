@@ -3,6 +3,8 @@
 
     <!-- Buscar carátulas y comprobar/descargar actualizaciones -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Bloqueo opcional con huella (menú ⋮); sin huella se usa el PIN -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Lanzar el instalador del sistema al actualizar desde GitHub Releases -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
