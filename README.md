@@ -6,8 +6,8 @@ viste, género, etiquetas, reseña, nota de 0 a 10 con décimas (8,2),
 si lo recomiendas y sus estados con etiqueta de color —puedes poner
 varios a la vez, como Terminado + Platinado— (amarillo «Lo tengo»,
 verde «Terminado»/«Vista», azul «Platinado» solo en juegos, naranja
-«Suscripción» con su servicio, blanco «Sin empezar»/«Sin ver» y rojo
-«A medias»/«En curso») y la fecha en que lo terminaste o la viste,
+«Suscripción» con su servicio, blanco «Sin empezar»/«Sin ver», rojo
+«A medias»/«En curso» y rosa «Deseado») y la fecha en que lo terminaste o la viste,
 si quieres ponerla.
 
 Galería de miniaturas con color Material 3 Expressive: color dinámico
@@ -15,11 +15,12 @@ del sistema (el de tu fondo de pantalla, claro u oscuro según el
 móvil; en Android anterior a 12, un esquema expresivo propio de
 reserva) repartido por tarjetas, buscador, barra inferior y detalle;
 las etiquetas de estado conservan siempre sus colores. Menú inferior
-flotante de cuatro pestañas solo con iconos, que se animan al cambiar de
-sección, con vibración háptica sutil al cambiar y al seleccionar: **Buscar**
+flotante de tres pestañas solo con iconos, que se animan al cambiar de
+sección, con vibración háptica sutil al cambiar y al seleccionar, y el
+**+** de añadir en la propia píldora como acción destacada: **Buscar**
 (búsqueda completa con filtros por plataforma, género, etiqueta,
-estado, tipo, recomendación y nota mínima), **Recomendaciones** (joyas ocultas: videojuegos poco conocidos pero muy bien valorados de Steam —≥95 % de reseñas positivas con 300–20.000 reseñas— y GOG —≥4,5 con 80–4.000 reseñas—, sin claves; se renuevan cada semana o a mano, con caché sin conexión; el corazón guarda el juego en el registro con la etiqueta «Favorito» para buscarlo luego; la foto minimalista de todo el ocio se exporta desde el menú ⋮ → Exportar galería),
-**Biblioteca** (icono de libros; agrupados por plataforma, género o
+estado, tipo, recomendación y nota mínima; la foto minimalista de todo
+el ocio se exporta desde el menú ⋮ → Exportar galería), **Biblioteca** (icono de libros; agrupados por plataforma, género o
 tipo, o listado plano de todo por orden alfabético con cabeceras de
 letra; arriba, en una sola fila, dos píldoras compactas de iconos:
 a la izquierda el agrupador y a la derecha la visualización
@@ -123,12 +124,13 @@ publicar nunca un APK mal firmado.
 
 - `app/src/main/java/com/sergit22/registrovideojuegos/`
   - `MainActivity.kt` — toda la interfaz Compose (pestañas Buscar,
-    Recomendaciones, Biblioteca y Calendario, detalle, editor, filtros).
+    Biblioteca y Calendario, detalle, editor, filtros).
   - `Game.kt` — modelo (tipo, estados con color) y listas de
     plataformas y géneros por tipo.
   - `GameStore.kt` — guardado en JSON local y copia de seguridad.
-  - `Recommendations.kt` — segunda sección Recomendaciones: joyas
-    ocultas de Steam y GOG, caché semanal y favoritos con etiqueta.
+  - `Recommendations.kt` — antigua sección Recomendaciones, retirada
+    en la v2.4.0; el archivo queda sin usar y los registros guardados
+    con la etiqueta «Favorito» se conservan.
   - `Gallery.kt` — foto minimalista de todo el ocio, exportable
     desde el menú ⋮ como PNG a la galería del móvil (MediaStore).
   - `Covers.kt` — búsqueda de carátulas en Steam/GOG, TVMaze y Apple.
