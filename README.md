@@ -17,7 +17,7 @@ reserva) repartido por tarjetas, buscador, barra inferior y detalle;
 las etiquetas de estado conservan siempre sus colores. Menú inferior
 flotante de tres pestañas solo con iconos, que se animan al cambiar de
 sección, con vibración háptica sutil al cambiar y al seleccionar, y el
-**+** de añadir en la propia píldora como acción destacada: **Buscar**
+**+** de añadir en un círculo separado al lado de la píldora: **Buscar**
 (búsqueda completa con filtros por plataforma, género, etiqueta,
 estado, tipo, recomendación y nota mínima; la foto minimalista de todo
 el ocio se exporta desde el menú ⋮ → Exportar galería), **Biblioteca** (icono de libros; agrupados por plataforma, género o
@@ -83,6 +83,16 @@ archivo del repo. El archivo `signing/keystore.p12.b64` sí debe quedarse
 en el repo: sin él, la siguiente compilación generaría otra clave
 distinta y las actualizaciones dejarían de funcionar.
 
+## Bloqueo con huella
+
+En el menú **⋮ → Bloqueo con huella** puedes proteger la app: al
+abrirla, y al volver tras un rato en segundo plano, pedirá tu huella
+o el PIN, patrón o contraseña del móvil. Volver de un selector del
+sistema (una foto, la copia de seguridad) no la pide a cada momento.
+Viene desactivado; activarlo y desactivarlo también pide huella o PIN
+para confirmar. Si el móvil no tiene huella ni PIN configurados, no
+deja activarlo, para que no te quedes fuera.
+
 ## Copia de seguridad
 
 En el menú **⋮** de la app:
@@ -131,6 +141,8 @@ publicar nunca un APK mal firmado.
   - `Recommendations.kt` — antigua sección Recomendaciones, retirada
     en la v2.4.0; el archivo queda sin usar y los registros guardados
     con la etiqueta «Favorito» se conservan.
+  - `AppLock.kt` — bloqueo opcional con huella o PIN del móvil,
+    activable desde el menú ⋮.
   - `Gallery.kt` — foto minimalista de todo el ocio, exportable
     desde el menú ⋮ como PNG a la galería del móvil (MediaStore).
   - `Covers.kt` — búsqueda de carátulas en Steam/GOG, TVMaze y Apple.
