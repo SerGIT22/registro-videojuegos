@@ -9,7 +9,8 @@ import java.util.Locale
  * Un juego puede llevar varios a la vez (Terminado + Platinado,
  * Lo tengo + A medias, Suscripción + Terminado…), siempre al menos uno:
  * amarillo «Lo tengo», verde «Terminado», azul «Platinado»,
- * naranja «Suscripción», blanco «Sin empezar» y rojo «A medias».
+ * naranja «Suscripción», blanco «Sin empezar», rojo «A medias» y
+ * rosa «Deseado».
  */
 enum class GameStatus(val key: String, val label: String) {
     LO_TENGO("lo_tengo", "Lo tengo"),
@@ -17,7 +18,8 @@ enum class GameStatus(val key: String, val label: String) {
     PLATINADO("platinado", "Platinado"),
     SUSCRIPCION("suscripcion", "Suscripción"),
     SIN_EMPEZAR("sin_empezar", "Sin empezar"),
-    A_MEDIAS("a_medias", "A medias");
+    A_MEDIAS("a_medias", "A medias"),
+    DESEADO("deseado", "Deseado");
 
     companion object {
         /**
@@ -58,6 +60,7 @@ fun GameStatus.labelFor(type: MediaType): String = when (this) {
     GameStatus.SUSCRIPCION -> "Suscripción"
     GameStatus.SIN_EMPEZAR -> if (type == MediaType.PELICULA) "Sin ver" else "Sin empezar"
     GameStatus.A_MEDIAS -> if (type == MediaType.SERIE) "En curso" else "A medias"
+    GameStatus.DESEADO -> "Deseado"
 }
 
 /** Estados que puede llevar cada tipo: Platinado solo en videojuegos. */
